@@ -33,7 +33,11 @@ Add a new OS later = add one file + one line in `oslayer/__init__.py`. Nothing e
 3. Run **`CyberOfficer.exe`** inside the folder.
 4. First launch shows **"Windows protected your PC"** (because the app isn't code-signed —
    that's normal for an internal tool). Click **More info → Run anyway**. One time only.
-5. The shield icon appears in the taskbar tray; the dashboard opens in your browser.
+5. **First-run setup:** the app opens a setup page in your browser. Paste your **Anthropic
+   API key** (from [console.anthropic.com](https://console.anthropic.com/settings/keys)) and
+   click *Save & start*. The key is stored securely in **Windows Credential Manager** (never a
+   plain file), so you only do this once on this machine. VirusTotal/AbuseIPDB keys are optional.
+6. The shield icon appears in the taskbar tray; the dashboard opens automatically.
 
 > No certificate, no cost. The warning is about *stranger* trust — your team got the app
 > from your own GitHub, so the one-time click is expected. (If you later sell it externally,

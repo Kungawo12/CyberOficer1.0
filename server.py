@@ -3,6 +3,7 @@ CyberOfficer Web Server — FastAPI
 Serves the dashboard and provides the API for tray, n8n, and the dashboard UI.
 """
 
+import os
 import json
 import asyncio
 import datetime
@@ -31,6 +32,55 @@ async def posture_page():
 @app.get("/analytics", response_class=HTMLResponse)
 async def analytics_page():
     return HTMLResponse((Path(__file__).parent / "dashboard" / "analytics.html").read_text())
+
+
+# ── First-run setup (no API key yet) ───────────────────────────────────────────
+# When the packaged app launches with no ANTHROPIC_API_KEY, main.py opens /setup
+# instead of dying silently. The user pastes their key; we store it in the OS
+# keychain (via tools.secrets → keyring) and into this process's env so the
+# already-running app picks it up without a restart.
+SECRET_KEYS = ["ANTHROPIC_API_KEY", "VIRUSTOTAL_API_KEY", "ABUSEIPDB_API_KEY"]
+
+@app.get("/setup", response_class=HTMLResponse)
+async def setup_page():
+    return HTMLResponse((Path(__file__).parent / "dashboard" / "setup.html").read_text())
+
+@app.get("/api/setup/status")
+async def setup_status():
+    """Does the app still need a key? (the dashboard/setup page can poll this)"""
+    return {"needs_key": not bool(os.getenv("ANTHROPIC_API_KEY"))}
+
+class SetupKeyRequest(BaseModel):
+    anthropic_key:  str = ""
+    virustotal_key: str = ""
+    abuseipdb_key:  str = ""
+
+@app.post("/api/setup/key")
+async def setup_key(req: SetupKeyRequest):
+    """Store the API key(s) in the OS keychain + this process's env, so the
+    running app starts working immediately (main.py is waiting on the env var)."""
+    key = (req.anthropic_key or "").strip()
+    if not key.startswith("sk-ant-"):
+        return {"ok": False, "message": "That doesn't look like an Anthropic key (expected sk-ant-…)."}
+    from tools.secrets import set_secret
+    pairs = [("ANTHROPIC_API_KEY", key),
+             ("VIRUSTOTAL_API_KEY", (req.virustotal_key or "").strip()),
+             ("ABUSEIPDB_API_KEY",  (req.abuseipdb_key or "").strip())]
+    for name, val in pairs:
+        if val:
+            try:
+                set_secret(name, val)          # OS keychain (survives restarts)
+            except Exception:
+                pass
+            os.environ[name] = val             # this process (no restart needed)
+    # If the orchestrator was already imported, refresh its module-level key too.
+    try:
+        import orchestrator
+        orchestrator.ANTHROPIC_API_KEY = key
+    except Exception:
+        pass
+    state.log("API key saved to OS keychain — CyberOfficer is starting", "ok", "setup")
+    return {"ok": True, "message": "Saved"}
 
 @app.get("/api/metrics")
 async def metrics_report():

@@ -25,15 +25,42 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-def check_setup():
-    """Check all required env vars are set before starting."""
-    required = ["ANTHROPIC_API_KEY"]
-    missing  = [k for k in required if not os.getenv(k)]
-    if missing:
-        print(f"\n❌  Missing required keys in .env: {', '.join(missing)}")
-        print(f"    Copy .env.example to .env and fill in your keys.\n")
-        sys.exit(1)
-    print("✅  API keys found")
+SECRET_KEYS = ["ANTHROPIC_API_KEY", "VIRUSTOTAL_API_KEY", "ABUSEIPDB_API_KEY"]
+
+def hydrate_secrets_from_keyring():
+    """Load any saved keys from the OS keychain into this process's env, so a key
+    entered on a previous run is picked up automatically (the .env is optional)."""
+    try:
+        from tools.secrets import get_secret
+    except Exception:
+        return
+    for k in SECRET_KEYS:
+        if not os.getenv(k):
+            try:
+                v = get_secret(k, env_fallback=False)
+                if v:
+                    os.environ[k] = v
+            except Exception:
+                pass
+
+def have_api_key() -> bool:
+    return bool(os.getenv("ANTHROPIC_API_KEY"))
+
+def wait_for_setup(url: str):
+    """No API key yet → open the first-run setup page and BLOCK until the user
+    pastes a key (the /api/setup/key handler sets ANTHROPIC_API_KEY in our env).
+    This replaces the old 'exit silently if no key' behaviour that made the
+    packaged app look broken when double-clicked."""
+    setup_url = url + "/setup"
+    print("\n🔑  First-run setup needed — no API key found.")
+    print(f"    Opening {setup_url} — paste your Anthropic API key there to begin.\n")
+    try:
+        webbrowser.open(setup_url)
+    except Exception:
+        pass
+    while not have_api_key():
+        time.sleep(0.5)
+    print("✅  API key received — starting CyberOfficer\n")
 
 ROOT      = Path(__file__).parent
 CERT_FILE = ROOT / "localhost+1.pem"
@@ -91,7 +118,9 @@ def main():
     except Exception:
         pass
     print("\n🛡️  CyberOfficer starting...\n")
-    check_setup()
+
+    # Pick up any key saved on a previous run (OS keychain) — .env is optional.
+    hydrate_secrets_from_keyring()
 
     # Reload any threats that were still pending approval when we last shut down,
     # so a Tier-3 decision is never lost across a restart (durable human-in-the-loop).
@@ -101,11 +130,19 @@ def main():
     except Exception:
         pass
 
-    # Start web server in background
+    # Start web server FIRST — it serves the dashboard AND the first-run setup page.
     url = resolve_server_url()
     server_thread = threading.Thread(target=start_server, daemon=True)
     server_thread.start()
     print(f"✅  Dashboard server started at {url}")
+
+    # No API key yet? Open the setup page and wait for it, instead of exiting
+    # silently (which made the double-clicked .exe look broken).
+    if have_api_key():
+        print("✅  API key found")
+    else:
+        time.sleep(1.0)          # let the server bind before we open the browser
+        wait_for_setup(url)
 
     # Start file watcher in background
     watcher_thread = threading.Thread(target=start_file_watcher, daemon=True)
