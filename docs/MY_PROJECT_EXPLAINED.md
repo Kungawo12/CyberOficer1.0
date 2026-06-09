@@ -75,10 +75,34 @@ Reasoning Lead says:
 That's the difference between a security guard who reads you 3 boring reports and a detective
 who says "these are all the same criminal."
 
-### One rule Kunga insisted on: **every guard gets the full brain + full tools**
-We did **not** build a separate "OSI agent." Instead, *every* guard carries the same shared
-knowledge and the same vision tools. One shared brain spread across all of them — not extra
-guards. (In the code: `OSI_KNOWLEDGE` + `VISION_TOOLS` are injected into every agent.)
+### The design rule: **each guard is a DEEP SPECIALIST, not a jack-of-all-trades**
+_(Updated June 9, 2026 — this replaces the old "every guard shares the same knowledge" idea.)_
+
+Think of a hospital: you don't want one doctor who knows a little of everything. You want a
+**heart surgeon** who knows *everything* about hearts and a **brain surgeon** who knows
+*everything* about brains. Each is the best in the world at their **one** job.
+
+So each CyberOfficer guard is now a true expert in **its own field only** — and carries **none**
+of the other guards' irrelevant knowledge (no "garbage knowledge"):
+- **Email guard** → deep expert in phishing, spear-phishing, BEC scams, sender spoofing, SPF/DKIM/DMARC.
+- **File guard** → deep expert in malware families, disguise tricks, macOS app-signing, VirusTotal.
+- **Network guard** → deep expert in connections, ports, threat-intel, data leaks (DLP) — *and* the only one that carries the **full OSI 7-layer map** (because the network is its whole world).
+- **Code guard** → deep expert in OWASP/CWE bugs, injection, data-flow analysis.
+- **Web guard** → deep expert in TLS certificates, security headers, typosquatting.
+- **Footprint guard** → deep expert in data brokers and privacy law (GDPR/CCPA).
+- **Self-Pentest guard** → deep expert in attack surface and computer hardening.
+
+**What ALL guards still share (a tiny core):** just *behavior*, not knowledge — the **Tier-3
+safety rule** (never change anything without your click), **memory**, a "think like a researcher"
+habit, and defense against being tricked. That's it.
+
+**Why we changed it:** research shows specialists beat generalists, and **giving an agent too
+many tools actually makes it *worse*** (it gets confused and picks the wrong one) — worst of all
+on the model size we use. We still kept Kunga's real rule: **no separate "OSI agent"** — the OSI
+knowledge just lives inside the guards that actually use it. _(In the code: each agent's own
+`*_SYSTEM` prompt is now a deep expert; `OSI_NETWORK_KNOWLEDGE` + all vision tools go to the
+Network guard, a small TLS slice to the Web guard, and the universal core is `SAFETY_NOTE` +
+memory + researcher-mindset + injection-defense.)_
 
 ---
 
