@@ -9,7 +9,7 @@ python -m pip install --quiet --upgrade pyinstaller
 echo ^> 2/3  Building the app (onedir, no console window)...
 if exist build rmdir /s /q build
 if exist dist  rmdir /s /q dist
-pyinstaller packaging\cyberofficer.spec --noconfirm
+pyinstaller cyberofficer.spec --noconfirm
 if errorlevel 1 ( echo BUILD FAILED & exit /b 1 )
 
 echo ^> 3/3  Compiling the installer with Inno Setup...

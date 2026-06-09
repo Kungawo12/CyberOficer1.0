@@ -568,8 +568,8 @@ async def health():
 async def prometheus_metrics():
     """
     Prometheus scrape endpoint — exposes CyberOfficer's live posture as time-series
-    metrics so Grafana can render professional dashboards. Reads shared state at
-    scrape time (always current). See monitoring/ for the Prometheus + Grafana stack.
+    metrics in the standard Prometheus text format. Reads shared state at scrape time
+    (always current), so any Prometheus/Grafana setup can point at /metrics directly.
     """
     from fastapi.responses import Response
     from tools import metrics_exporter

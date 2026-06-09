@@ -12,7 +12,7 @@ echo "▶ 2/4  Cleaning old builds…"
 rm -rf build dist
 
 echo "▶ 3/4  Building the .app (onedir, ad-hoc signed automatically)…"
-pyinstaller packaging/cyberofficer.spec --noconfirm
+pyinstaller cyberofficer.spec --noconfirm          # canonical spec lives at repo root
 
 echo "▶ 4/4  Packing the .dmg…"
 if command -v create-dmg >/dev/null; then
