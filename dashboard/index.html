@@ -1,0 +1,2021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CyberOfficer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:      #040508;
+  --bg1:     #080c12;
+  --bg2:     #0d1219;
+  --bg3:     #111820;
+  --bg4:     #161e2a;
+  --border:  rgba(255,255,255,0.06);
+  --border2: rgba(255,255,255,0.1);
+  --text:    #e8edf5;
+  --muted:   #5a6a82;
+  --dim:     #2a3548;
+  --green:   #00d68f;
+  --green2:  #00a86b;
+  --red:     #ff4757;
+  --amber:   #ffb347;
+  --blue:    #4da6ff;
+  --purple:  #a78bfa;
+  --mono:    'JetBrains Mono', monospace;
+  --sans:    'Space Grotesk', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; font-size: 14px; }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 3px; height: 3px; }
+::-webkit-scrollbar-track { background: var(--bg1); }
+::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+
+/* ANIMATIONS */
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+@keyframes spin  { to{transform:rotate(360deg)} }
+@keyframes scanline { 0%{transform:translateY(-100%)} 100%{transform:translateY(400%)} }
+@keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+@keyframes glow { 0%,100%{box-shadow:0 0 4px currentColor} 50%{box-shadow:0 0 12px currentColor,0 0 24px currentColor} }
+@keyframes blink { 0%,100%{opacity:1} 49%{opacity:1} 50%{opacity:0} }
+@keyframes shimmer {
+  0%{background-position:-200% center}
+  100%{background-position:200% center}
+}
+
+/* ── TOPBAR ──────────────────────────────────────────────────────────────── */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 28px; height: 56px;
+  background: var(--bg1);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+}
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-mark {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, var(--green), var(--blue));
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+}
+.logo-name {
+  font-size: 15px; font-weight: 700; letter-spacing: .08em;
+  background: linear-gradient(90deg, var(--text), var(--green));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.logo-version {
+  font-family: var(--mono); font-size: 9px; color: var(--muted);
+  letter-spacing: .1em; text-transform: uppercase;
+  border: 1px solid var(--dim); padding: 2px 6px; border-radius: 3px;
+}
+.top-center { display: flex; align-items: center; gap: 20px; }
+.top-stat { text-align: center; }
+.top-stat-val { font-family: var(--mono); font-size: 18px; font-weight: 700; }
+.top-stat-val.red { color: var(--red); }
+.top-stat-val.green { color: var(--green); }
+.top-stat-label { font-size: 10px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+.top-divider { width: 1px; height: 28px; background: var(--border2); }
+.system-status {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px; border-radius: 20px;
+  font-family: var(--mono); font-size: 11px; font-weight: 500;
+  letter-spacing: .05em; border: 1px solid;
+  transition: all .3s;
+}
+.system-status.ok   { color:var(--green); background:rgba(0,214,143,.06); border-color:rgba(0,214,143,.2); }
+.system-status.warn { color:var(--amber); background:rgba(255,179,71,.06); border-color:rgba(255,179,71,.2); }
+.system-status.alert{ color:var(--red);   background:rgba(255,71,87,.06);  border-color:rgba(255,71,87,.2); }
+.status-ring {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: currentColor; animation: pulse 2s infinite;
+}
+.scan-btn {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 20px; border-radius: 6px;
+  background: linear-gradient(135deg, var(--green), var(--blue));
+  color: #000; border: none; cursor: pointer;
+  font-family: var(--sans); font-weight: 700; font-size: 12px;
+  letter-spacing: .06em; text-transform: uppercase;
+  transition: all .2s; position: relative; overflow: hidden;
+}
+.scan-btn::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.15), transparent);
+  background-size: 200% 100%; opacity: 0; transition: opacity .2s;
+}
+.scan-btn:hover::after { opacity: 1; animation: shimmer 1s infinite; }
+.scan-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ── NAV BUTTONS (analytics / posture / reasoning) ───────────────────────── */
+.nav-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--mono); font-size: 11px; font-weight: 600;
+  letter-spacing: .06em; text-transform: uppercase; text-decoration: none;
+  color: var(--muted); background: transparent;
+  border: 1px solid var(--border2); padding: 8px 13px; border-radius: 7px;
+  margin-right: 10px; cursor: pointer; transition: all .15s;
+}
+.nav-btn:hover { color: var(--text); border-color: var(--dim); background: var(--bg2); }
+.nav-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); transition: background .2s; }
+.nav-dot.strong { background: var(--green); box-shadow: 0 0 8px rgba(0,214,143,.5); }
+.nav-dot.ok     { background: var(--amber); box-shadow: 0 0 8px rgba(255,179,71,.5); }
+.nav-dot.weak   { background: var(--red);   box-shadow: 0 0 8px rgba(255,71,87,.5); animation: pulse 2s infinite; }
+
+/* ── SCAN OVERLAY ────────────────────────────────────────────────────────── */
+.scan-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(4,5,8,.85); backdrop-filter: blur(4px);
+  z-index: 200; align-items: center; justify-content: center;
+  flex-direction: column; gap: 0;
+}
+.scan-overlay.active { display: flex; }
+.scan-modal {
+  background: var(--bg2); border: 1px solid var(--border2);
+  border-radius: 16px; padding: 36px 40px; width: 520px;
+  animation: fadeUp .3s ease;
+}
+.scan-modal-title {
+  font-size: 11px; color: var(--muted); letter-spacing: .12em;
+  text-transform: uppercase; font-family: var(--mono); margin-bottom: 24px;
+}
+.agent-progress { margin-bottom: 18px; }
+.ap-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.ap-name { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.ap-status { font-family: var(--mono); font-size: 10px; }
+.ap-status.running { color: var(--blue); }
+.ap-status.done    { color: var(--green); }
+.ap-status.error   { color: var(--red); }
+.ap-bar-track { height: 4px; background: var(--bg4); border-radius: 2px; overflow: hidden; position: relative; }
+.ap-bar-fill {
+  height: 100%; border-radius: 2px;
+  background: linear-gradient(90deg, var(--green), var(--blue));
+  transition: width 1.5s ease;
+}
+.ap-bar-fill.animated {
+  background: linear-gradient(90deg, var(--blue), var(--green), var(--blue));
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  width: 100% !important;
+}
+.ap-detail { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 5px; }
+
+/* ── ALERT BANNER ────────────────────────────────────────────────────────── */
+.alert-banner {
+  display: none; margin: 16px 28px 0;
+  background: rgba(255,71,87,.08); border: 1px solid rgba(255,71,87,.25);
+  border-radius: 8px; padding: 10px 16px;
+  font-family: var(--mono); font-size: 11px; color: var(--red);
+  align-items: center; gap: 10px;
+}
+.alert-banner.show { display: flex; }
+
+/* ── PAGE ────────────────────────────────────────────────────────────────── */
+.page { padding: 20px 28px; max-width: 1440px; margin: 0 auto; }
+
+/* ── KPI ROW ─────────────────────────────────────────────────────────────── */
+.kpi-row {
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  gap: 12px; margin-bottom: 20px;
+}
+.kpi-card {
+  background: var(--bg1); border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px 18px;
+  transition: border-color .2s; position: relative; overflow: hidden;
+}
+.kpi-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  opacity: 0; transition: opacity .3s;
+}
+.kpi-card.red::before   { background: var(--red);   opacity: 1; }
+.kpi-card.green::before { background: var(--green); opacity: 1; }
+.kpi-card.amber::before { background: var(--amber); opacity: 1; }
+.kpi-card.blue::before  { background: var(--blue);  opacity: 1; }
+.kpi-label {
+  font-family: var(--mono); font-size: 9px; color: var(--muted);
+  letter-spacing: .12em; text-transform: uppercase; margin-bottom: 8px;
+}
+.kpi-value {
+  font-family: var(--mono); font-size: 28px; font-weight: 700;
+  line-height: 1; margin-bottom: 4px;
+}
+.kpi-value.red   { color: var(--red); }
+.kpi-value.green { color: var(--green); }
+.kpi-value.amber { color: var(--amber); }
+.kpi-value.blue  { color: var(--blue); }
+.kpi-sub { font-size: 11px; color: var(--muted); }
+
+/* ── MAIN GRID ───────────────────────────────────────────────────────────── */
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 340px;
+  gap: 16px; align-items: start;
+}
+.col { display: flex; flex-direction: column; gap: 14px; }
+
+/* ── PANEL ───────────────────────────────────────────────────────────────── */
+.panel {
+  background: var(--bg1); border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden;
+}
+.panel-head {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.panel-title {
+  font-family: var(--mono); font-size: 10px; color: var(--muted);
+  letter-spacing: .1em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 8px;
+}
+.panel-title-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+}
+.pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px; border-radius: 20px;
+  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  letter-spacing: .05em; border: 1px solid;
+}
+.pill.green { color:var(--green); background:rgba(0,214,143,.08); border-color:rgba(0,214,143,.25); }
+.pill.red   { color:var(--red);   background:rgba(255,71,87,.08);  border-color:rgba(255,71,87,.25); }
+.pill.amber { color:var(--amber); background:rgba(255,179,71,.08); border-color:rgba(255,179,71,.25); }
+.pill.blue  { color:var(--blue);  background:rgba(77,166,255,.08); border-color:rgba(77,166,255,.25); }
+.pill-dot { width:5px;height:5px;border-radius:50%;background:currentColor; }
+
+/* ── AGENTS PANEL ────────────────────────────────────────────────────────── */
+.agents-grid {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 1px; background: var(--border);
+}
+.agent-cell { background: var(--bg1); padding: 16px; text-align: center; }
+.agent-icon {
+  width: 44px; height: 44px; border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; margin: 0 auto 10px;
+  background: var(--bg3); border: 1px solid var(--border2);
+  transition: all .3s;
+}
+.agent-icon.running {
+  border-color: var(--blue);
+  box-shadow: 0 0 16px rgba(77,166,255,.3);
+  animation: glow 1.5s infinite;
+  color: var(--blue);
+}
+.agent-icon.clean   { border-color:var(--green); }
+.agent-icon.error   { border-color:var(--red); }
+.agent-name   { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+.agent-status { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.agent-status.running { color: var(--blue); animation: blink 1s infinite; }
+.agent-status.clean   { color: var(--green); }
+.agent-status.error   { color: var(--red); }
+.agent-count  { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--text); margin-top: 4px; }
+
+/* ── THREAT FEED ─────────────────────────────────────────────────────────── */
+.threat-item {
+  padding: 12px 18px; border-bottom: 1px solid var(--border);
+  cursor: pointer; transition: background .15s;
+  animation: fadeUp .2s ease;
+}
+.threat-item:last-child { border-bottom: none; }
+.threat-item:hover { background: var(--bg2); }
+.threat-row { display: flex; gap: 12px; align-items: flex-start; }
+.severity-bar {
+  width: 3px; border-radius: 3px; align-self: stretch; flex-shrink: 0;
+}
+.severity-bar.critical { background:var(--red); box-shadow:0 0 8px var(--red); }
+.severity-bar.high     { background:var(--amber); }
+.severity-bar.medium   { background:var(--blue); }
+.severity-bar.low      { background:var(--green); }
+.threat-content { flex: 1; min-width: 0; }
+.threat-title {
+  font-size: 13px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.threat-meta {
+  font-family: var(--mono); font-size: 10px; color: var(--muted);
+  margin-top: 3px; display: flex; gap: 10px;
+}
+.cat-section { margin-bottom: 14px; }
+.cat-header { display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 6px 2px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.cat-count { font-size: 9px; padding: 2px 8px; border-radius: 4px; }
+.cat-count.bad { color: var(--red); background: rgba(255,71,87,.12); }
+.cat-count.ok  { color: var(--green); background: rgba(0,214,143,.12); }
+.cat-empty { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 8px 2px; }
+.solution-box { margin-top: 10px; background: rgba(0,214,143,.06); border: 1px solid rgba(0,214,143,.25); border-radius: 8px; padding: 11px 13px; }
+.solution-head { font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--green); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 5px; }
+.solution-text { font-size: 12px; color: var(--text); line-height: 1.5; }
+.solution-auto { font-family: var(--mono); font-size: 10px; color: var(--green); margin-top: 6px; }
+.threat-actions { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+.action-btn {
+  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  padding: 4px 12px; border-radius: 4px; cursor: pointer;
+  border: 1px solid; letter-spacing: .04em; transition: all .15s;
+  text-transform: uppercase;
+}
+.action-btn.quarantine {
+  color:var(--red); border-color:rgba(255,71,87,.4);
+  background:rgba(255,71,87,.08);
+}
+.action-btn.quarantine:hover { background:rgba(255,71,87,.18); }
+.action-btn.delete {
+  color:#fff; border-color:var(--red); background:var(--red);
+}
+.action-btn.delete:hover { filter:brightness(1.1); }
+.action-btn.fix {
+  color:#04110b; border-color:var(--green); background:var(--green); font-weight:700;
+}
+.action-btn.fix:hover { filter:brightness(1.1); }
+.action-btn.dismiss {
+  color:var(--muted); border-color:var(--border2); background:none;
+}
+.action-btn.dismiss:hover { color:var(--text); }
+.threat-time { font-family:var(--mono); font-size:10px; color:var(--muted); flex-shrink:0; }
+.empty-state {
+  padding: 48px 20px; text-align: center;
+}
+.empty-icon { font-size: 36px; margin-bottom: 12px; opacity: .4; }
+.empty-title { font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.empty-sub   { font-size: 12px; color: var(--dim); }
+.clean-checked {
+  padding: 14px 18px; border-top: 1px solid var(--border);
+}
+.clean-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 5px 0; font-size: 12px; color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.clean-item:last-child { border-bottom: none; }
+.clean-check { color: var(--green); font-size: 12px; flex-shrink: 0; }
+
+/* ── ACTIVITY LOG ────────────────────────────────────────────────────────── */
+.log-row {
+  display: flex; gap: 10px; padding: 7px 18px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono); font-size: 11px;
+}
+.log-row:last-child { border-bottom: none; }
+.log-time  { color:var(--dim); flex-shrink:0; min-width:52px; }
+.log-agent {
+  flex-shrink:0; min-width:110px; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap;
+}
+.log-agent.orchestrator { color:var(--purple); }
+.log-agent.email-agent  { color:var(--blue); }
+.log-agent.file-agent   { color:var(--amber); }
+.log-agent.network-agent{ color:var(--green); }
+.log-agent.footprint-agent{ color:var(--red); }
+.log-agent.vpn          { color:var(--green); }
+.log-msg { flex:1; color:var(--muted); }
+.log-msg.ok     { color:var(--green); }
+.log-msg.warn   { color:var(--amber); }
+.log-msg.error  { color:var(--red); }
+.log-msg.action { color:var(--blue); }
+
+/* ── VPN CARD ────────────────────────────────────────────────────────────── */
+.vpn-body { padding: 18px; }
+.vpn-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.vpn-info {}
+.vpn-name { font-size: 16px; font-weight: 700; margin-bottom: 2px; }
+.vpn-network { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.toggle {
+  width: 48px; height: 26px; border-radius: 13px; cursor: pointer;
+  display: flex; align-items: center; padding: 3px;
+  transition: background .2s; flex-shrink: 0;
+}
+.toggle.on  { background: linear-gradient(135deg, var(--green), var(--green2)); }
+.toggle.off { background: var(--bg4); border: 1px solid var(--border2); }
+.toggle-thumb {
+  width: 20px; height: 20px; border-radius: 50%; background: #fff;
+  transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.4);
+}
+.toggle.on .toggle-thumb { transform: translateX(22px); }
+.vpn-conn-status { display: flex; align-items: center; gap: 8px; }
+.vpn-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--green); animation: pulse 2s infinite;
+  box-shadow: 0 0 8px var(--green);
+}
+.vpn-dot.off { background: var(--muted); animation: none; box-shadow: none; }
+.vpn-conn-text { font-size: 12px; font-weight: 600; }
+.vpn-conn-text.on  { color: var(--green); }
+.vpn-conn-text.off { color: var(--muted); }
+
+/* ── FOOTPRINT ───────────────────────────────────────────────────────────── */
+.fp-body { padding: 0; }
+.fp-progress-bar {
+  margin: 14px 18px 0;
+  height: 6px; background: var(--bg4); border-radius: 3px; overflow: hidden;
+}
+.fp-progress-fill {
+  height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, var(--red), var(--amber), var(--green));
+  transition: width 1s ease;
+}
+.fp-progress-label {
+  display: flex; justify-content: space-between;
+  margin: 6px 18px 12px;
+  font-family: var(--mono); font-size: 10px; color: var(--muted);
+}
+.broker-list { max-height: 300px; overflow-y: auto; }
+.broker-how { font-family: var(--sans); font-size: 11px; color: var(--muted); line-height: 1.5; }
+.broker-how b { color: var(--text); }
+.broker-remove {
+  display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 600;
+  color: var(--blue); text-decoration: none; letter-spacing: .04em;
+  border: 1px solid var(--border2); border-radius: 5px; padding: 5px 9px; width: fit-content;
+  transition: all .15s;
+}
+.broker-remove:hover { border-color: var(--blue); background: rgba(77,166,255,.1); }
+.broker-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 18px; border-bottom: 1px solid var(--border);
+  transition: background .1s;
+}
+.broker-item:last-child { border-bottom: none; }
+.broker-item:hover { background: var(--bg2); }
+.broker-status-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  flex-shrink: 0; margin-top: 1px;
+}
+.broker-status-dot.found     { background: var(--red); box-shadow: 0 0 6px var(--red); }
+.broker-status-dot.sent      { background: var(--amber); }
+.broker-status-dot.removed   { background: var(--green); }
+.broker-name  { flex: 1; font-size: 12px; font-weight: 600; }
+.broker-type  {
+  font-family: var(--mono); font-size: 9px; color: var(--muted);
+  margin-top: 2px;
+}
+.broker-tag {
+  font-family: var(--mono); font-size: 9px; font-weight: 600;
+  padding: 2px 7px; border-radius: 3px; flex-shrink: 0;
+  letter-spacing: .04em;
+}
+.broker-tag.found   { color:var(--red);   background:rgba(255,71,87,.12); }
+.broker-tag.sent    { color:var(--amber); background:rgba(255,179,71,.12); }
+.broker-tag.removed { color:var(--green); background:rgba(0,214,143,.12); }
+.fp-scan-btn {
+  width: calc(100% - 36px); margin: 12px 18px;
+  background: none; border: 1px solid var(--border2);
+  color: var(--muted); padding: 8px;
+  font-family: var(--mono); font-size: 10px; font-weight: 600;
+  border-radius: 5px; cursor: pointer; letter-spacing: .06em;
+  text-transform: uppercase; transition: all .15s;
+}
+.fp-scan-btn:hover { color: var(--text); border-color: var(--green); }
+
+/* ── Network panel ───────────────────────────────────────────────────────── */
+.net-num { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--text); line-height: 1; }
+.net-cap { font-family: var(--mono); font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-top: 4px; }
+.net-ip { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 4px 0; border-bottom: 1px solid var(--border); }
+.net-ip.bad { color: var(--red); }
+.hist-item { padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.hist-item .ht { color: var(--text); }
+.hist-item .hr { font-family: var(--mono); font-size: 10px; color: var(--green); margin-top: 2px; }
+
+/* ── Live scan banner ────────────────────────────────────────────────────── */
+.scan-banner {
+  display: none; align-items: center; gap: 12px;
+  margin: 0 24px 0; padding: 12px 18px; border-radius: 10px;
+  background: linear-gradient(90deg, rgba(77,166,255,.14), rgba(167,139,250,.10));
+  border: 1px solid rgba(77,166,255,.35);
+  font-family: var(--mono); font-size: 13px; color: var(--text); font-weight: 600;
+}
+.scan-banner.show { display: flex; }
+.scan-spinner {
+  width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0;
+  border: 2px solid rgba(77,166,255,.3); border-top-color: var(--blue);
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── VPN combined protection breakdown ───────────────────────────────────── */
+.prot-line { font-family: var(--mono); font-size: 11px; color: var(--muted); display: flex; align-items: center; }
+.prot-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); margin-right: 8px; flex-shrink: 0; }
+.prot-line.on { color: var(--text); }
+.prot-line.on .prot-dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+/* ── SECURITY TOOLS (code audit + website scan) ──────────────────────────── */
+.tools-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.tool-body { padding: 16px 18px; }
+.tool-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.tool-input, .tool-select, .tool-textarea {
+  width: 100%; background: var(--bg1); border: 1px solid var(--border2);
+  color: var(--text); font-family: var(--mono); font-size: 12px;
+  padding: 9px 11px; border-radius: 6px; outline: none; transition: border-color .15s;
+}
+.tool-input:focus, .tool-textarea:focus { border-color: var(--blue); }
+.tool-select { width: auto; flex-shrink: 0; cursor: pointer; }
+.tool-textarea { resize: vertical; min-height: 96px; line-height: 1.5; tab-size: 2; }
+.tool-btn {
+  background: linear-gradient(135deg, var(--blue), var(--purple));
+  border: none; color: #fff; padding: 9px 16px; border-radius: 6px;
+  font-family: var(--mono); font-size: 11px; font-weight: 600; cursor: pointer;
+  letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; transition: opacity .15s;
+}
+.tool-btn:hover { opacity: .88; }
+.tool-btn:disabled { opacity: .45; cursor: not-allowed; }
+.tool-result { margin-top: 12px; font-size: 12px; }
+.tool-verdict { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.verdict-badge {
+  font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 4px 10px;
+  border-radius: 5px; letter-spacing: .08em;
+}
+.verdict-badge.safe      { background: rgba(0,214,143,.14);  color: var(--green); }
+.verdict-badge.caution   { background: rgba(255,179,71,.14); color: var(--amber); }
+.verdict-badge.danger    { background: rgba(255,71,87,.14);  color: var(--red); }
+.tool-score { font-family: var(--mono); font-size: 22px; font-weight: 700; }
+.tool-finding {
+  padding: 7px 10px; margin-bottom: 5px; border-radius: 5px; background: var(--bg1);
+  border-left: 2px solid var(--dim); font-family: var(--mono); font-size: 11px; line-height: 1.45;
+}
+.tool-finding.critical { border-left-color: var(--red); }
+.tool-finding.high     { border-left-color: var(--red); }
+.tool-finding.medium   { border-left-color: var(--amber); }
+.tool-finding.low      { border-left-color: var(--muted); }
+.tool-summary {
+  margin-top: 10px; padding: 11px 13px; background: var(--bg1); border-radius: 6px;
+  font-family: var(--sans); font-size: 12px; line-height: 1.55; color: var(--text);
+  white-space: pre-wrap; max-height: 240px; overflow-y: auto;
+}
+.tool-note { font-size: 10px; color: var(--muted); margin-top: 6px; font-family: var(--mono); }
+
+/* ── FILE LOCATION (so you can inspect a flagged file before deciding) ──────── */
+.file-locate {
+  margin: 10px 0; background: var(--bg1); border: 1px solid var(--border2);
+  border-left: 3px solid var(--amber); border-radius: 8px; padding: 11px 13px;
+}
+.file-locate-label {
+  font-family: var(--mono); font-size: 9px; color: var(--amber);
+  letter-spacing: .1em; text-transform: uppercase; margin-bottom: 7px;
+}
+.file-locate-path {
+  font-family: var(--mono); font-size: 11px; color: var(--text); line-height: 1.5;
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 5px;
+  padding: 8px 10px; word-break: break-all; user-select: all; cursor: text;
+}
+.file-locate-actions { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
+.loc-btn {
+  font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .04em;
+  color: var(--text); background: var(--bg3); border: 1px solid var(--border2);
+  border-radius: 5px; padding: 6px 11px; cursor: pointer; transition: all .15s;
+}
+.loc-btn:hover { border-color: var(--blue); color: var(--blue); }
+.loc-hint { font-size: 10px; color: var(--muted); margin-top: 7px; line-height: 1.4; }
+
+/* ── CODE AUDIT: agent verdict front-and-center, raw scanner hits collapsed ──── */
+.code-verdict {
+  margin: 10px 0; background: var(--bg2); border: 1px solid var(--border2);
+  border-left: 3px solid var(--purple); border-radius: 8px; padding: 12px 14px;
+}
+.code-verdict-label {
+  font-family: var(--mono); font-size: 9px; color: var(--purple);
+  letter-spacing: .12em; text-transform: uppercase; margin-bottom: 8px;
+}
+.code-verdict-body {
+  font-family: var(--sans); font-size: 13px; line-height: 1.6; color: var(--text);
+  white-space: pre-wrap; max-height: 360px; overflow-y: auto;
+}
+.raw-findings { margin-top: 10px; }
+.raw-findings > summary {
+  font-family: var(--mono); font-size: 10px; color: var(--muted); cursor: pointer;
+  padding: 6px 0; user-select: none; list-style: none;
+}
+.raw-findings > summary:hover { color: var(--text); }
+.raw-findings[open] > summary { color: var(--text); margin-bottom: 6px; }
+
+/* ── SECURITY INTELLIGENCE (OSI + Reasoning Lead) ────────────────────────── */
+.intel-head {
+  display: flex; align-items: center; gap: 12px; padding: 16px 18px 14px;
+}
+.intel-score { font-family: var(--mono); font-size: 30px; font-weight: 700; line-height: 1; }
+.intel-score.strong { color: var(--green); }
+.intel-score.ok     { color: var(--amber); }
+.intel-score.weak   { color: var(--red); }
+.intel-unit { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-left: -4px; }
+.intel-grade {
+  font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .08em;
+  padding: 4px 10px; border-radius: 5px;
+}
+.intel-grade.strong { color: var(--green); background: rgba(0,214,143,.12); }
+.intel-grade.ok     { color: var(--amber); background: rgba(255,179,71,.12); }
+.intel-grade.weak   { color: var(--red);   background: rgba(255,71,87,.12); }
+.intel-caption { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-left: auto; letter-spacing: .04em; }
+
+/* OSI layer stack — one professional card per assessed layer */
+.osi-stack { padding: 4px 18px 16px; display: flex; flex-direction: column; gap: 8px; }
+.osi-layer {
+  display: grid; grid-template-columns: 38px 1fr auto; align-items: center; column-gap: 12px;
+  background: var(--bg2); border: 1px solid var(--border); border-left: 3px solid var(--dim);
+  border-radius: 8px; padding: 11px 14px; transition: border-color .2s;
+}
+.osi-layer.strong { border-left-color: var(--green); }
+.osi-layer.ok     { border-left-color: var(--amber); }
+.osi-layer.weak   { border-left-color: var(--red); }
+.osi-layer-id  { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--muted); }
+.osi-layer-main { min-width: 0; }
+.osi-layer-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+.osi-layer-sum  { font-size: 11px; color: var(--muted); line-height: 1.45; }
+.osi-chip {
+  font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .1em;
+  padding: 3px 8px; border-radius: 4px; white-space: nowrap;
+}
+.osi-chip.strong { color: var(--green); background: rgba(0,214,143,.1); }
+.osi-chip.ok     { color: var(--amber); background: rgba(255,179,71,.1); }
+.osi-chip.weak   { color: var(--red);   background: rgba(255,71,87,.1); }
+.osi-layer-findings { grid-column: 1 / -1; margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+
+/* Reasoning Lead panel — a purple gradient accent marks the "brain" */
+.synth-panel { position: relative; }
+.synth-panel::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--purple), var(--blue)); opacity: .9;
+}
+.synth-body { padding: 16px 18px; }
+.synth-verdict {
+  font-family: var(--sans); font-size: 13.5px; line-height: 1.6; color: var(--text);
+  white-space: pre-wrap;
+}
+.synth-meta {
+  display: flex; align-items: center; gap: 8px; margin-top: 12px;
+  font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: .03em;
+}
+.synth-meta .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--dim); }
+
+/* Reasoning popup — sectioned, readable */
+.reason-label {
+  font-family: var(--mono); font-size: 9px; color: var(--muted);
+  letter-spacing: .14em; text-transform: uppercase; margin: 20px 0 10px;
+}
+.reason-label:first-child { margin-top: 0; }
+.reason-agent { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 8px; }
+.reason-agent-head { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.reason-agent-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+.reason-agent-sum { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 6px; white-space: pre-wrap; }
+.reason-osi-row { display: flex; gap: 10px; align-items: baseline; font-size: 12px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+.reason-osi-row:last-child { border-bottom: none; }
+.reason-osi-id { font-family: var(--mono); color: var(--muted); width: 26px; flex-shrink: 0; }
+.reason-osi-name { font-weight: 600; width: 104px; flex-shrink: 0; }
+.reason-osi-sum { color: var(--muted); line-height: 1.4; }
+
+/* ── NIST CSF 2.0 COVERAGE (the framework showcase) ──────────────────────── */
+.nist-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; padding: 14px 18px; }
+.nist-card {
+  background: var(--bg2); border: 1px solid var(--border); border-top: 3px solid var(--dim);
+  border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 7px; min-height: 132px;
+}
+.nist-card.built   { border-top-color: var(--green); }
+.nist-card.partial { border-top-color: var(--amber); }
+.nist-card.gap     { border-top-color: var(--red); }
+.nist-fn  { font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .03em; }
+.nist-new { font-family: var(--mono); font-size: 8px; letter-spacing: .1em; color: var(--blue); border: 1px solid rgba(77,166,255,.35); border-radius: 3px; padding: 1px 4px; margin-left: 6px; }
+.nist-desc { font-size: 11px; color: var(--muted); line-height: 1.4; flex: 1; }
+.nist-status { font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .07em; padding: 3px 7px; border-radius: 4px; align-self: flex-start; }
+.nist-status.built   { color: var(--green); background: rgba(0,214,143,.1); }
+.nist-status.partial { color: var(--amber); background: rgba(255,179,71,.1); }
+.nist-status.gap     { color: var(--red); background: rgba(255,71,87,.1); }
+.nist-live { font-family: var(--mono); font-size: 10px; color: var(--text); }
+@media(max-width:1100px){ .nist-grid { grid-template-columns: repeat(3,1fr); } }
+@media(max-width:700px){ .nist-grid { grid-template-columns: repeat(2,1fr); } }
+
+/* ── RESPONSIVE ──────────────────────────────────────────────────────────── */
+@media(max-width:900px){.tools-grid{grid-template-columns:1fr}}
+@media(max-width:1100px){.main-grid{grid-template-columns:1fr 320px}}
+@media(max-width:800px){.main-grid{grid-template-columns:1fr}.kpi-row{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+
+<!-- REASONING LEAD POPUP — what the brain looked at + how it reasoned -->
+<div class="scan-overlay" id="reasonOverlay" onclick="if(event.target===this)closeReasoning()">
+  <div class="scan-modal" style="width:680px;max-height:82vh;overflow-y:auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+      <div class="scan-modal-title" style="margin:0">🧠 Reasoning Lead — how it thinks</div>
+      <button class="tool-btn" onclick="closeReasoning()">✕ Close</button>
+    </div>
+    <div id="reasonBody"></div>
+  </div>
+</div>
+
+<!-- SCAN OVERLAY -->
+<div class="scan-overlay" id="scanOverlay">
+  <div class="scan-modal">
+    <div class="scan-modal-title">🔍 Security scan in progress</div>
+
+    <div class="agent-progress">
+      <div class="ap-header">
+        <div class="ap-name">✉️ Email Security Agent</div>
+        <div class="ap-status running" id="emailAgentStatus">SCANNING</div>
+      </div>
+      <div class="ap-bar-track"><div class="ap-bar-fill animated" id="emailBar" style="width:0%"></div></div>
+      <div class="ap-detail" id="emailDetail">Fetching emails from inbox…</div>
+    </div>
+
+    <div class="agent-progress">
+      <div class="ap-header">
+        <div class="ap-name">🦠 File Forensics Agent</div>
+        <div class="ap-status running" id="fileAgentStatus">SCANNING</div>
+      </div>
+      <div class="ap-bar-track"><div class="ap-bar-fill animated" id="fileBar" style="width:0%"></div></div>
+      <div class="ap-detail" id="fileDetail">Scanning Downloads folder…</div>
+    </div>
+
+    <div class="agent-progress">
+      <div class="ap-header">
+        <div class="ap-name">🌐 Network Intelligence Agent</div>
+        <div class="ap-status running" id="networkAgentStatus">SCANNING</div>
+      </div>
+      <div class="ap-bar-track"><div class="ap-bar-fill animated" id="networkBar" style="width:0%"></div></div>
+      <div class="ap-detail" id="networkDetail">Checking active connections…</div>
+    </div>
+  </div>
+</div>
+
+<!-- TOPBAR -->
+<nav class="topbar">
+  <div class="logo">
+    <div class="logo-mark">🛡</div>
+    <div class="logo-name">CYBEROFFICER</div>
+    <div class="logo-version">v1.0 Personal</div>
+  </div>
+
+  <div class="top-center">
+    <div class="top-stat">
+      <div class="top-stat-val" id="topThreats">0</div>
+      <div class="top-stat-label">Threats</div>
+    </div>
+    <div class="top-divider"></div>
+    <div class="top-stat">
+      <div class="top-stat-val green" id="topScanned">0</div>
+      <div class="top-stat-label">Scanned</div>
+    </div>
+    <div class="top-divider"></div>
+    <div class="system-status ok" id="sysPill">
+      <div class="status-ring"></div>
+      <span id="sysText">ALL SYSTEMS ACTIVE</span>
+    </div>
+  </div>
+
+  <button class="nav-btn" id="reasonNavBtn" onclick="openReasoning()" title="AI Reasoning Lead — correlated cross-layer verdict">
+    <span class="nav-dot" id="reasonNavDot"></span>Reasoning
+  </button>
+  <a href="/analytics" class="nav-btn">Analytics</a>
+  <a href="/posture" class="nav-btn">Posture</a>
+  <a href="https://patientferret807.grafana.net/d/cyberofficer-cloud" target="_blank" rel="noopener" class="nav-btn" id="metricsNav" title="Open the CyberOfficer dashboard in Grafana Cloud">
+    <span class="nav-dot" id="metricsDot"></span>Metrics ↗
+  </a>
+  <button class="scan-btn" id="scanBtn" onclick="doScan()">
+    <span id="scanBtnIcon">▶</span>
+    <span id="scanBtnText">SCAN NOW</span>
+  </button>
+</nav>
+
+<!-- API ERROR BANNER -->
+<div class="alert-banner" id="apiBanner">
+  ⚠️ API Error: Check your ANTHROPIC_API_KEY in .env — no spaces or quotes. Restart after fixing.
+</div>
+
+<!-- LIVE SCAN BANNER (shows when the computer is actively being scanned) -->
+<div class="scan-banner" id="scanBanner">
+  <span class="scan-spinner"></span>
+  <span id="scanBannerText">Scanning your computer — email, files, network &amp; processes…</span>
+</div>
+
+<!-- PAGE -->
+<div class="page">
+
+  <!-- KPI ROW -->
+  <div class="kpi-row">
+    <div class="kpi-card" id="kpiThreatCard">
+      <div class="kpi-label">Open threats</div>
+      <div class="kpi-value green" id="kpiThreats">0</div>
+      <div class="kpi-sub" id="kpiThreatSub">System clean</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Emails scanned</div>
+      <div class="kpi-value" id="kpiEmails">0</div>
+      <div class="kpi-sub">Last 7 days</div>
+    </div>
+    <div class="kpi-card blue">
+      <div class="kpi-label">Files checked</div>
+      <div class="kpi-value" id="kpiFiles">0</div>
+      <div class="kpi-sub">Downloads watched</div>
+    </div>
+    <div class="kpi-card amber">
+      <div class="kpi-label">Brokers found</div>
+      <div class="kpi-value amber" id="kpiBrokers">0</div>
+      <div class="kpi-sub">Data exposed</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Opt-outs sent</div>
+      <div class="kpi-value green" id="kpiOptOuts">0</div>
+      <div class="kpi-sub">Removal requested</div>
+    </div>
+  </div>
+
+  <!-- NIST CSF 2.0 COVERAGE — the framework showcase -->
+  <div class="panel" style="margin-bottom:16px">
+    <div class="panel-head">
+      <div class="panel-title">
+        <div class="panel-title-dot" style="color:var(--blue)"></div>
+        NIST Cybersecurity Framework 2.0 — Coverage
+      </div>
+      <span class="pill blue"><div class="pill-dot"></div>POSTURE</span>
+    </div>
+    <div class="nist-grid" id="nistGrid"></div>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="main-grid">
+
+    <!-- COL 1: Agents + Threats -->
+    <div class="col">
+
+      <!-- AGENTS STATUS -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <div class="panel-title-dot" style="color:var(--blue)"></div>
+            Parallel agents
+          </div>
+          <div class="pill blue" id="agentPill"><div class="pill-dot"></div>6 ACTIVE</div>
+        </div>
+        <div class="agents-grid">
+          <div class="agent-cell">
+            <div class="agent-icon" id="emailAgentIcon">✉️</div>
+            <div class="agent-name">Email</div>
+            <div class="agent-status clean" id="emailAgentSt">READY</div>
+            <div class="agent-count" id="emailAgentCount">—</div>
+          </div>
+          <div class="agent-cell">
+            <div class="agent-icon" id="fileAgentIcon">🦠</div>
+            <div class="agent-name">File shield</div>
+            <div class="agent-status clean" id="fileAgentSt">WATCHING</div>
+            <div class="agent-count" id="fileAgentCount">—</div>
+          </div>
+          <div class="agent-cell">
+            <div class="agent-icon" id="netAgentIcon">🌐</div>
+            <div class="agent-name">Network</div>
+            <div class="agent-status clean" id="netAgentSt">READY</div>
+            <div class="agent-count" id="netAgentCount">—</div>
+          </div>
+          <div class="agent-cell">
+            <div class="agent-icon" id="codeAgentIcon">🧬</div>
+            <div class="agent-name">Code audit</div>
+            <div class="agent-status clean" id="codeAgentSt">READY</div>
+            <div class="agent-count" id="codeAgentCount">—</div>
+          </div>
+          <div class="agent-cell">
+            <div class="agent-icon" id="webAgentIcon">🔎</div>
+            <div class="agent-name">Web safety</div>
+            <div class="agent-status clean" id="webAgentSt">READY</div>
+            <div class="agent-count" id="webAgentCount">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- THREAT FEED -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <div class="panel-title-dot" style="color:var(--red)"></div>
+            Threat feed
+          </div>
+          <div class="pill green" id="threatPill"><div class="pill-dot"></div>CLEAN</div>
+        </div>
+        <div id="threatFeed"></div>
+        <div id="cleanChecked" class="clean-checked" style="display:none">
+          <div style="font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px">Last scan checked</div>
+          <div class="clean-item"><span class="clean-check">✓</span> Inbox emails — phishing, spam, spoofing</div>
+          <div class="clean-item"><span class="clean-check">✓</span> Downloaded files — virus, malware, scripts</div>
+          <div class="clean-item"><span class="clean-check">✓</span> Network connections — malicious IPs</div>
+          <div class="clean-item"><span class="clean-check">✓</span> Active processes — miners, RATs, keyloggers</div>
+        </div>
+      </div>
+
+      <!-- NETWORK CONNECTIONS -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <div class="panel-title-dot" style="color:var(--blue)"></div>
+            Network connections
+          </div>
+          <div class="pill" id="netPill" style="color:var(--muted)"><div class="pill-dot"></div>—</div>
+        </div>
+        <div class="tool-body">
+          <div style="display:flex;gap:18px;margin-bottom:10px">
+            <div><div class="net-num" id="netForeign">—</div><div class="net-cap">external IPs</div></div>
+            <div><div class="net-num" id="netFlagged" style="color:var(--red)">—</div><div class="net-cap">flagged</div></div>
+            <div style="flex:1;text-align:right;align-self:center">
+              <button class="tool-btn" id="netBtn" onclick="checkNetwork()" style="padding:7px 12px">↻ Check now</button>
+            </div>
+          </div>
+          <div id="netList"><div class="tool-note">Tap "Check now" to see who your computer is talking to.</div></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- COL 2: Activity log -->
+    <div class="col">
+
+      <div class="panel" style="flex:1">
+        <div class="panel-head">
+          <div class="panel-title">
+            <div class="panel-title-dot" style="color:var(--green)"></div>
+            Agent activity log
+          </div>
+          <div class="pill green"><div class="pill-dot" style="animation:pulse 1.5s infinite"></div>LIVE</div>
+        </div>
+        <div id="activityLog" style="max-height:300px;overflow-y:auto"></div>
+      </div>
+
+      <!-- HISTORY -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <div class="panel-title-dot" style="color:var(--purple)"></div>
+            History — resolved
+          </div>
+          <div class="pill" id="histPill" style="color:var(--muted)"><div class="pill-dot"></div>0</div>
+        </div>
+        <div id="historyList" style="max-height:220px;overflow-y:auto"><div class="tool-note" style="padding:14px">No resolved items yet. Quarantined &amp; acknowledged threats appear here.</div></div>
+      </div>
+
+    </div>
+
+    <!-- COL 3: VPN + Footprint -->
+    <div class="col">
+
+      <!-- VPN (combined: VPN + Shield, one agent) -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <div class="panel-title-dot" style="color:var(--green)"></div>
+            VPN
+          </div>
+          <div class="pill" id="vpnPill" style="color:var(--muted)"><div class="pill-dot"></div>OFF</div>
+        </div>
+        <div class="vpn-body">
+          <div class="vpn-row">
+            <div class="vpn-info">
+              <div class="vpn-name">Cloudflare WARP + Shield</div>
+              <div class="vpn-network" id="vpnNetwork">Hides IP &amp; blocks adult · malware · games</div>
+            </div>
+            <div class="toggle off" id="vpnToggle" onclick="doProtection()">
+              <div class="toggle-thumb"></div>
+            </div>
+          </div>
+          <!-- live breakdown of the 4 protections -->
+          <div style="display:grid;gap:6px;margin-top:10px">
+            <div class="prot-line" id="protIp">   <span class="prot-dot"></span> Hide IP address (VPN)</div>
+            <div class="prot-line" id="protAdult"><span class="prot-dot"></span> Block adult / +18 sites</div>
+            <div class="prot-line" id="protMal">  <span class="prot-dot"></span> Block malware / hackers</div>
+            <div class="prot-line" id="protGame"> <span class="prot-dot"></span> Block games</div>
+          </div>
+          <div class="vpn-conn-status" style="margin-top:10px">
+            <div class="vpn-dot off" id="vpnDot"></div>
+            <div class="vpn-conn-text off" id="vpnConnText">Off — tap to protect this computer</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DIGITAL FOOTPRINT -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <div class="panel-title-dot" style="color:var(--red)"></div>
+            Digital footprint
+          </div>
+          <div class="pill amber" id="fpPill"><div class="pill-dot"></div>EXPOSED</div>
+        </div>
+        <div class="fp-body">
+          <div class="fp-progress-bar">
+            <div class="fp-progress-fill" id="fpProgressFill" style="width:0%"></div>
+          </div>
+          <div class="fp-progress-label">
+            <span id="fpProgressLabel">Run scan to check exposure</span>
+            <span id="fpProgressPct">0%</span>
+          </div>
+          <div class="broker-list" id="brokerList">
+            <div style="padding:24px;text-align:center;font-size:12px;color:var(--muted)">
+              Press "Run Footprint Scan" to see<br>which companies have your data
+            </div>
+          </div>
+          <!-- Location → applicable privacy law -->
+          <div style="padding:10px 0 4px">
+            <div style="font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px">Your location → your removal law</div>
+            <div class="tool-row">
+              <select class="tool-select" id="fpCountry" onchange="fpCountryChanged()">
+                <option value="US">United States</option>
+                <option value="GB">United Kingdom</option>
+                <option value="IN">India</option>
+                <option value="EU">European Union</option>
+                <option value="OTHER">Other</option>
+              </select>
+              <input class="tool-input" id="fpState" placeholder="State (e.g. MN)" style="max-width:120px">
+              <button class="tool-btn" onclick="setLocation()" style="padding:7px 12px">Set</button>
+            </div>
+            <div class="tool-note" id="fpLawNote">Pick your location so the agent cites the right law.</div>
+          </div>
+          <button class="fp-scan-btn" onclick="doScan('footprint')">
+            🔍 Run footprint scan
+          </button>
+          <button class="fp-scan-btn" id="fpSendBtn" onclick="doSendPlan()">
+            📧 Email me my removal plan
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SECURITY TOOLS: CODE AUDIT + WEBSITE SCAN -->
+  <div class="tools-grid">
+
+    <!-- CODE AUDIT -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="panel-title-dot" style="color:var(--purple)"></div>
+          Code audit
+        </div>
+        <div class="pill" style="color:var(--purple)"><div class="pill-dot"></div>SAST</div>
+      </div>
+      <div class="tool-body">
+        <div class="tool-row">
+          <select class="tool-select" id="codeType" onchange="codeTypeChanged()">
+            <option value="snippet">Paste snippet</option>
+            <option value="path">Local file / folder</option>
+            <option value="dependency">Dependency (CVE)</option>
+            <option value="repo">Git repo URL</option>
+          </select>
+          <select class="tool-select" id="codeEco" style="display:none">
+            <option>PyPI</option><option>npm</option><option>Go</option>
+            <option>crates.io</option><option>Maven</option>
+          </select>
+        </div>
+        <textarea class="tool-textarea" id="codeSnippet"
+          placeholder="Paste code here to screen it before you run it…"></textarea>
+        <input class="tool-input" id="codeValue" style="display:none"
+          placeholder="~/path/to/code  ·  package-name  ·  https://github.com/org/repo.git">
+        <div style="margin-top:10px">
+          <button class="tool-btn" id="codeBtn" onclick="doCodeAudit()">▶ Audit code</button>
+        </div>
+        <div class="tool-result" id="codeResult"></div>
+      </div>
+    </div>
+
+    <!-- WEBSITE SCAN -->
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="panel-title-dot" style="color:var(--blue)"></div>
+          Website safety
+        </div>
+        <div class="pill blue"><div class="pill-dot"></div>PASSIVE</div>
+      </div>
+      <div class="tool-body">
+        <div class="tool-row">
+          <input class="tool-input" id="webUrl" placeholder="https://example.com"
+            onkeydown="if(event.key==='Enter')doWebsiteScan()">
+          <button class="tool-btn" id="webBtn" onclick="doWebsiteScan()">▶ Scan</button>
+        </div>
+        <div class="tool-note">Passive only — reads TLS, headers, reputation &amp; phishing signals. No probing.</div>
+        <div class="tool-result" id="webResult"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- OSI LAYER ASSESSMENT -->
+  <div class="panel" style="margin-top:18px">
+    <div class="panel-head">
+      <div class="panel-title">
+        <div class="panel-title-dot" style="color:var(--green)"></div>
+        OSI Layer Assessment
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span id="osiVerdict"></span>
+        <button class="tool-btn" id="osiBtn" onclick="doOsiScan()">Assess machine</button>
+      </div>
+    </div>
+    <div class="tool-note" style="padding:12px 18px 0">Passive, local-only assessment of this machine
+      across the OSI stack — Application (L7), Presentation (L6) and Session (L5). No external host is contacted.</div>
+    <div id="osiResult"></div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+// Derive from the page's own origin so it works on either HTTP:8080 or HTTPS:8443.
+const API    = location.origin + '/api';
+const WS_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
+let vpnOn = false, shieldOn = false, expanded = null, lastScanHadThreats = false;
+let lastOsiAt = null, lastSynthAt = null;
+
+// Known data brokers with metadata
+const BROKERS = [
+  {name:'Spokeo',         type:'People Search',  country:'🇺🇸 USA', url:'https://www.spokeo.com/optout',                         how:'Search your name → copy the profile URL → paste it on the opt-out page + confirm via email.'},
+  {name:'BeenVerified',   type:'People Search',  country:'🇺🇸 USA', url:'https://www.beenverified.com/app/optout/search',         how:'Search your name → click "Proceed to Opt Out" on your record → confirm via email.'},
+  {name:'Whitepages',     type:'Directory',      country:'🇺🇸 USA', url:'https://www.whitepages.com/suppression-requests',        how:'Find your listing → copy its URL → submit it → verify with a phone call/code.'},
+  {name:'Intelius',       type:'Background',     country:'🇺🇸 USA', url:'https://www.intelius.com/opt-out/',                      how:'Search your name → select your record → submit email → click the confirmation link.'},
+  {name:'MyLife',         type:'People Search',  country:'🇺🇸 USA', url:'https://www.mylife.com/ccpa/index.pubview',              how:'Call or email their privacy team requesting deletion; quote CCPA/GDPR.'},
+  {name:'PeopleFinder',   type:'People Search',  country:'🇺🇸 USA', url:'https://www.peoplefinders.com/opt-out',                  how:'Search your name → select record → enter email → confirm.'},
+  {name:'Acxiom',         type:'Advertising',    country:'🇺🇸 USA', url:'https://www.acxiom.com/optout/',                         how:'Use their opt-out form → choose "delete" → verify identity by email.'},
+  {name:'Epsilon',        type:'Advertising',    country:'🇺🇸 USA', url:'https://us.epsilon.com/consumer-information-and-preferences', how:'Submit a data-subject deletion request via their privacy form.'},
+  {name:'LexisNexis',     type:'Background',     country:'🇺🇸 USA', url:'https://optout.lexisnexis.com/',                         how:'Fill the opt-out form → provide ID for verification → submit.'},
+  {name:'Radaris',        type:'People Search',  country:'🇷🇺 Russia', url:'https://radaris.com/control/privacy',                 how:'Find your profile → "Control Information" → create account → remove listing.'},
+  {name:'Truthfinder',    type:'Background',     country:'🇺🇸 USA', url:'https://www.truthfinder.com/opt-out/',                   how:'Search your name → select record → enter email → confirm link.'},
+  {name:'FastPeopleSearch',type:'People Search', country:'🇺🇸 USA', url:'https://www.fastpeoplesearch.com/removal',               how:'Find your record → copy URL → paste on removal page → verify by phone code.'},
+  {name:'Pipl',           type:'Professional',   country:'🇮🇱 Israel', url:'https://pipl.com/personal-information-removal-request', how:'Submit the personal-information removal request form.'},
+  {name:'AnyWho',         type:'Directory',      country:'🇺🇸 USA', url:'https://www.anywho.com/optout',                          how:'Search your listing → submit the opt-out form.'},
+];
+
+// ── HELPERS ─────────────────────────────────────────────────────────────────
+function el(id) { return document.getElementById(id); }
+function set(id, v) { const e = el(id); if(e) e.textContent = v; }
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function fmt(iso) {
+  try { return new Date(iso).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); }
+  catch { return ''; }
+}
+
+// ── RENDER ──────────────────────────────────────────────────────────────────
+async function poll() {
+  try {
+    const r = await fetch(API + '/state');
+    const d = await r.json();
+    render(d);
+  } catch(e) { /* server not ready */ }
+}
+
+function render(d) {
+  if (!d) return;
+  const s  = d.stats    || {};
+  const fp = d.footprint || {};
+  const th = d.threats  || [];
+  const lg = d.scan_log || [];
+
+  const open = th.filter(x => x.status === 'open').length;
+
+  // Refresh the OSI panel whenever a NEW assessment arrives (manual button OR full
+  // sweep), keyed on its timestamp so we don't clobber a live in-progress render.
+  if (d.osi && d.osi.at && d.osi.at !== lastOsiAt) { lastOsiAt = d.osi.at; renderOsiResult(d.osi); }
+
+  // Reasoning Lead correlated verdict (updated each full sweep).
+  if (d.synthesis && d.synthesis.at !== lastSynthAt) { lastSynthAt = d.synthesis.at; renderSynthesis(d.synthesis); }
+
+  // NIST CSF 2.0 coverage map (cheap, idempotent — refresh each poll).
+  renderNist(d);
+
+  // Metrics button: green dot = metrics live in Grafana Cloud; grey = off.
+  const cm = d.cloud_metrics || {};
+  const mdot = el('metricsDot');
+  if (mdot) mdot.className = 'nav-dot' + (cm.enabled ? ' strong' : '');
+  const mnav = el('metricsNav');
+  if (mnav) mnav.title = (cm.enabled ? '✅ Metrics live — ' : '○ Metrics off — ')
+                         + (cm.status || 'not configured') + (cm.endpoint ? ' · ' + cm.endpoint : '');
+
+  // Check for API errors in log
+  const hasApiError = lg.some(l => l.message && l.message.includes('authentication_error'));
+  el('apiBanner').classList.toggle('show', hasApiError);
+
+  // Live scan banner — make it unmistakable when the computer is being scanned.
+  el('scanBanner').classList.toggle('show', !!d.scanning);
+  if (d.scanning) {
+    // Show what the agents are doing right now, pulled from the live log.
+    const lastAction = (lg.find(l => l.level === 'action') || {}).message;
+    set('scanBannerText', lastAction
+      ? 'Scanning your computer — ' + lastAction
+      : 'Scanning your computer — email, files, network & processes…');
+  }
+
+  // TOP BAR
+  set('topThreats', open);
+  set('topScanned', (s.emails_scanned||0) + (s.files_scanned||0));
+  const pill = el('sysPill');
+  if (open > 0) {
+    pill.className = 'system-status alert';
+    set('sysText', open + ' THREAT' + (open > 1 ? 'S DETECTED' : ' DETECTED'));
+  } else if (d.scanning) {
+    pill.className = 'system-status warn';
+    set('sysText', 'SCANNING IN PROGRESS');
+  } else {
+    pill.className = 'system-status ok';
+    set('sysText', d.last_scan ? 'CLEAN — ' + d.last_scan : 'ALL SYSTEMS ACTIVE');
+  }
+
+  // KPIs
+  el('kpiThreats').className = 'kpi-value ' + (open > 0 ? 'red' : 'green');
+  set('kpiThreats', open);
+  set('kpiThreatSub', open > 0 ? open + ' need your attention' : 'System clean');
+  el('kpiThreatCard').className = 'kpi-card ' + (open > 0 ? 'red' : 'green');
+  set('kpiEmails', s.emails_scanned || 0);
+  set('kpiFiles',  s.files_scanned  || 0);
+  set('kpiBrokers', fp.brokers_found || 0);
+  set('kpiOptOuts', fp.opt_outs_sent || 0);
+
+  // Agent status
+  updateAgentStatus(lg, d.scanning);
+
+  // Threats
+  renderThreats(th, d);
+
+  // Log
+  renderLog(lg);
+
+  // VPN (combined VPN + Shield) — reflect real server state
+  setProtection(!!d.vpn_active, !!d.shield_active);
+
+  // Footprint
+  renderFootprint(fp);
+
+  // History — resolved threats
+  renderHistory(d.resolved || []);
+
+  // Scanning runs in the BACKGROUND now — never show the blocking overlay.
+  // Progress is shown by the top banner + the agent cells lighting up.
+  el('scanOverlay').classList.remove('active');
+  if (d.scanning) {
+    el('scanBtn').disabled = true;
+    set('scanBtnText', 'SCANNING');
+    set('scanBtnIcon', '⟳');
+  } else {
+    el('scanBtn').disabled = false;
+    set('scanBtnText', 'SCAN NOW');
+    set('scanBtnIcon', '▶');
+  }
+}
+
+function updateAgentStatus(log, scanning) {
+  const agents = {
+    'email-agent':   {icon:'emailAgentIcon', st:'emailAgentSt', count:'emailAgentCount'},
+    'file-agent':    {icon:'fileAgentIcon',  st:'fileAgentSt',  count:'fileAgentCount'},
+    'network-agent': {icon:'netAgentIcon',   st:'netAgentSt',   count:'netAgentCount'},
+    'code-agent':    {icon:'codeAgentIcon',  st:'codeAgentSt',  count:'codeAgentCount'},
+    'web-agent':     {icon:'webAgentIcon',   st:'webAgentSt',   count:'webAgentCount'},
+  };
+
+  if (scanning) {
+    Object.values(agents).forEach(a => {
+      el(a.icon).className = 'agent-icon running';
+      el(a.st).className   = 'agent-status running';
+      set(a.st, 'SCANNING');
+    });
+    el('agentPill').className = 'pill blue';
+    el('agentPill').innerHTML = '<div class="pill-dot" style="animation:pulse 1s infinite"></div>RUNNING';
+    return;
+  }
+
+  // Check log for each agent's status
+  Object.entries(agents).forEach(([name, els]) => {
+    const agentLogs = log.filter(l => l.agent === name);
+    const hasError  = agentLogs.some(l => l.level === 'error');
+    const isComplete = agentLogs.some(l => l.message && l.message.includes('complete'));
+
+    if (hasError) {
+      el(els.icon).className = 'agent-icon error';
+      el(els.st).className   = 'agent-status error';
+      set(els.st, 'ERROR');
+    } else if (isComplete) {
+      el(els.icon).className = 'agent-icon clean';
+      el(els.st).className   = 'agent-status clean';
+      set(els.st, 'CLEAN');
+    } else {
+      el(els.icon).className = 'agent-icon';
+      el(els.st).className   = 'agent-status';
+      set(els.st, name === 'file-agent' ? 'WATCHING' : 'READY');
+    }
+  });
+
+  el('agentPill').className = 'pill green';
+  el('agentPill').innerHTML = '<div class="pill-dot"></div>6 ACTIVE';
+}
+
+function renderThreats(threats, d) {
+  const feed = el('threatFeed');
+  const pill = el('threatPill');
+  const open = threats.filter(x => x.status === 'open');
+  const hasScan = d.last_scan && d.last_scan !== 'Not yet run';
+
+  if (open.length > 0) {
+    pill.className = 'pill red';
+    pill.innerHTML = `<div class="pill-dot"></div>${open.length} OPEN`;
+  } else {
+    pill.className = 'pill green';
+    pill.innerHTML = '<div class="pill-dot"></div>CLEAN';
+  }
+
+  el('cleanChecked').style.display = 'none';
+  const s = d.stats || {};
+
+  if (!hasScan) {
+    feed.innerHTML = `<div class="empty-state"><div class="empty-icon">🛡️</div>
+      <div class="empty-title">Not yet scanned</div>
+      <div class="empty-sub">The first scan runs automatically in a few seconds…</div></div>`;
+    return;
+  }
+
+  // ALWAYS show every agent's section — even when clean — so you can SEE each
+  // agent ran and what it found. Email/Files also show how many were scanned.
+  const CATS = [
+    {key:'email',     label:'📧 Email',      note: s.emails_scanned ? s.emails_scanned + ' scanned' : ''},
+    {key:'file',      label:'📁 Files',      note: s.files_scanned  ? s.files_scanned  + ' checked' : ''},
+    {key:'network',   label:'🌐 Network',    note: ''},
+    {key:'website',   label:'🔎 Web safety', note: ''},
+    {key:'footprint', label:'🪪 Footprint',  note: ''},
+  ];
+  const groups = {};
+  threats.forEach(t => { (groups[t.category] = groups[t.category] || []).push(t); });
+
+  feed.innerHTML = CATS.map(c => {
+    const list  = (groups[c.key] || []);
+    const openN = list.filter(x => x.status === 'open').length;
+    return `<div class="cat-section">
+      <div class="cat-header">
+        <span>${c.label}${c.note ? ` <span style="color:var(--muted);font-weight:400">· ${c.note}</span>` : ''}</span>
+        <span class="cat-count ${openN>0?'bad':'ok'}">${openN>0 ? openN + ' to review' : '✓ clear'}</span>
+      </div>
+      ${list.length ? list.map(threatItemHTML).join('') : '<div class="cat-empty">No issues found ✓</div>'}
+    </div>`;
+  }).join('');
+}
+
+function threatItemHTML(t) {
+  return `
+    <div class="threat-item" onclick="toggleExpand('${t.id}')">
+      <div class="threat-row">
+        <div class="severity-bar ${t.severity || 'medium'}"></div>
+        <div class="threat-content">
+          <div class="threat-title">${esc(t.title || 'Threat detected')}</div>
+          <div class="threat-meta">
+            <span>${esc(t.agent || '')}</span>
+            <span>${t.status !== 'open' ? '✓ ' + t.status : (t.actionable ? '⚠ Awaiting approval' : '● Detected · logged')}</span>
+          </div>
+          ${t.detail ? `<div style="font-size:11px;color:var(--muted);margin-top:4px">${esc(t.detail)}</div>` : ''}
+          ${expanded === t.id && t.status === 'open' ? `
+            <div class="solution-box">
+              <div class="solution-head">💡 How to fix this</div>
+              <div class="solution-text">${esc(t.detail || 'Review this finding and apply the recommended action.')}</div>
+              ${t.fix_action ? `<div class="solution-auto">✅ CyberOfficer can fix this for you — click <b>Fix it</b> below.</div>`
+                : t.file_path ? `<div class="solution-auto">✅ Quarantine (safe) or delete this file below.</div>`
+                : t.message_id ? `<div class="solution-auto">✅ Delete this email below.</div>`
+                : `<div class="solution-auto" style="color:var(--muted)">ℹ️ This one needs a manual step — follow the fix above.</div>`}
+            </div>
+            ${t.file_path ? `
+            <div class="file-locate">
+              <div class="file-locate-label">📄 File location — inspect it before you decide</div>
+              <div class="file-locate-path" title="Full path of the flagged file">${esc(t.file_path)}</div>
+              <div class="file-locate-actions">
+                <button class="loc-btn" onclick="event.stopPropagation();copyPath('${jsStr(t.file_path)}')">📋 Copy path</button>
+                <button class="loc-btn" onclick="event.stopPropagation();revealFile('${t.id}')">🔍 Reveal in Finder</button>
+              </div>
+              <div class="loc-hint">Open it to confirm it's really a threat. If it's safe → <b>💬 Respond</b> or <b>Reject</b>. If it's malicious → <b>Quarantine</b> (reversible) or <b>Delete</b>.</div>
+            </div>` : ''}
+            <div class="threat-actions">
+              ${t.file_path ? `<button class="action-btn quarantine" onclick="event.stopPropagation();doApprove('${t.id}','quarantine')">📦 Quarantine</button>` : ''}
+              ${t.file_path ? `<button class="action-btn delete" onclick="event.stopPropagation();if(confirm('Permanently delete this virus? This cannot be undone.'))doApprove('${t.id}','delete')">🔥 Delete virus</button>` : ''}
+              ${t.message_id ? `<button class="action-btn quarantine" onclick="event.stopPropagation();doApprove('${t.id}','delete')">🗑 Delete email</button>` : ''}
+              ${t.fix_action ? `<button class="action-btn fix" onclick="event.stopPropagation();doApprove('${t.id}','fix')">🔧 Fix it</button>` : ''}
+              <button class="action-btn dismiss"    onclick="event.stopPropagation();doRespond('${t.id}')">💬 Respond</button>
+              <button class="action-btn dismiss"    onclick="event.stopPropagation();doApprove('${t.id}','reject')">${t.actionable ? 'Reject (dismiss)' : 'Acknowledge'}</button>
+            </div>` : ''}
+          ${t.status !== 'open' ? `<div style="font-family:var(--mono);font-size:10px;color:var(--green);margin-top:5px">✓ ${t.status}</div>` : ''}
+        </div>
+        <div class="threat-time">${fmt(t.time)}</div>
+      </div>
+    </div>`;
+}
+
+function renderLog(log) {
+  const el_ = el('activityLog');
+  if (!log.length) {
+    el_.innerHTML = `
+      <div style="padding:32px 20px;text-align:center;font-family:var(--mono);font-size:11px;color:var(--dim)">
+        No activity yet<br><br>Press SCAN NOW to start agents
+      </div>`;
+    return;
+  }
+  el_.innerHTML = log.slice(0, 40).map(l => `
+    <div class="log-row">
+      <span class="log-time">${l.time || ''}</span>
+      <span class="log-agent ${(l.agent||'').replace('-','').replace('-','')} ${l.agent||''}">${esc(l.agent || 'system')}</span>
+      <span class="log-msg ${l.level || 'info'}">${esc(l.message || '')}</span>
+    </div>`).join('');
+}
+
+// Combined VPN + Shield. vpnOn => IP hidden + adult/malware (WARP families).
+// shieldOn => games blocked (hosts). Toggle reflects "any protection on".
+function setProtection(vpn, shield) {
+  vpnOn = vpn; shieldOn = shield;
+  const anyOn = vpn || shield;
+  el('vpnToggle').className = 'toggle ' + (anyOn ? 'on' : 'off');
+  el('vpnDot').className    = 'vpn-dot' + (anyOn ? '' : ' off');
+  el('vpnConnText').className = 'vpn-conn-text ' + (anyOn ? 'on' : 'off');
+  el('vpnPill').className = 'pill';
+  el('vpnPill').style.color = anyOn ? 'var(--green)' : 'var(--muted)';
+  el('vpnPill').innerHTML = `<div class="pill-dot"></div>${anyOn ? 'PROTECTED' : 'OFF'}`;
+  // the four protection lines
+  const setLine = (id,on)=>{ el(id).className = 'prot-line' + (on?' on':''); };
+  setLine('protIp', vpn); setLine('protAdult', vpn); setLine('protMal', vpn); setLine('protGame', shield);
+  el('vpnConnText').textContent = anyOn
+    ? `Protected — ${vpn?'IP hidden, adult & malware blocked':''}${vpn&&shield?', ':''}${shield?'games blocked':''}`
+    : 'Off — tap to protect this computer';
+}
+
+async function doProtection() {
+  const turningOn = !(vpnOn || shieldOn);
+  el('vpnConnText').textContent = turningOn ? 'Turning on — approve the password prompt…' : 'Turning off…';
+  let res = {};
+  try { res = await (await fetch(API + (turningOn ? '/protection/on' : '/protection/off'), {method:'POST'})).json(); } catch(e) {}
+  if (turningOn && res.installed === false) {
+    setProtection(false, !!(res.shield && res.shield.ok));
+    el('vpnConnText').className = 'vpn-conn-text off';
+    el('vpnConnText').textContent = 'Install Cloudflare WARP for the VPN (games still blocked)';
+    return;
+  }
+  // refresh from server truth on next poll; optimistic update now
+  if (turningOn) setProtection(true, !!(res.shield && res.shield.ok));
+  else setProtection(false, false);
+}
+
+// Real per-broker status from the live scan → how to show it.
+const FP_STATUS = {
+  exposed: {dot:'found',   cls:'found',   tag:'⚠ CONFIRMED LISTED'},
+  blocked: {dot:'sent',    cls:'sent',    tag:'🔒 CHECK MANUALLY'},
+  manual:  {dot:'sent',    cls:'sent',    tag:'○ MANUAL CHECK'},
+  clear:   {dot:'removed', cls:'removed', tag:'✓ NOT FOUND'},
+  removed: {dot:'removed', cls:'removed', tag:'✓ REMOVED'},
+};
+
+function renderFootprint(fp) {
+  const found     = fp.brokers_found  || 0;
+  const sent      = fp.opt_outs_sent  || 0;
+  const confirmed = fp.confirmed_count || 0;
+  const breaches  = fp.breaches || [];
+  const realBrokers = fp.brokers || [];     // live per-broker statuses (new)
+
+  if (!found) {
+    el('fpProgressFill').style.width = '0%';
+    set('fpProgressLabel', 'Run scan to check exposure');
+    set('fpProgressPct', '0%');
+    el('fpPill').className = 'pill amber';
+    el('fpPill').innerHTML = '<div class="pill-dot"></div>NOT SCANNED';
+    return;
+  }
+
+  // Progress bar = how many of the known brokers came back NOT-listed (clear).
+  const clear = fp.clear_count || 0;
+  const pct = Math.round((clear / found) * 100);
+  el('fpProgressFill').style.width = pct + '%';
+  set('fpProgressLabel', `${confirmed} confirmed listing(s) · ${breaches.length} breach(es)`);
+  set('fpProgressPct', pct + '%');
+
+  if (confirmed === 0 && breaches.length === 0) {
+    el('fpPill').className = 'pill green';
+    el('fpPill').innerHTML = '<div class="pill-dot"></div>NO EXPOSURE FOUND';
+  } else {
+    el('fpPill').className = 'pill red';
+    el('fpPill').innerHTML = `<div class="pill-dot"></div>${confirmed + breaches.length} EXPOSURES`;
+  }
+
+  // Breach banner — REAL data-breach hits for the user's email (change those passwords).
+  let html = '';
+  if (breaches.length) {
+    html += `
+      <div style="background:rgba(255,71,87,.1);border:1px solid rgba(255,71,87,.35);border-radius:8px;padding:10px 12px;margin-bottom:10px">
+        <div style="font-weight:700;color:var(--red);font-size:12px">🔓 Your email was found in ${breaches.length} data breach(es)</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px">${breaches.map(esc).join(' · ')}</div>
+        <div style="font-size:11px;color:var(--text);margin-top:6px">→ Change the password on any account that reused this email's password.</div>
+      </div>`;
+  }
+
+  // Broker rows — prefer REAL statuses; fall back to static list if absent.
+  const META = Object.fromEntries(BROKERS.map(b => [b.name, b]));
+  const rows = realBrokers.length ? realBrokers : BROKERS.map(b => ({name:b.name, status:'found', url:b.url}));
+  // Show confirmed first, then blocked/manual, then clear.
+  const order = {exposed:0, blocked:1, manual:2, clear:3, removed:4};
+  rows.sort((a,b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+
+  html += rows.map(b => {
+    const meta = META[b.name] || {};
+    const s = FP_STATUS[b.status] || FP_STATUS.manual;
+    const link = b.url || meta.url || '';
+    return `
+      <div class="broker-item" style="flex-direction:column;align-items:stretch;gap:6px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="broker-status-dot ${s.dot}"></div>
+          <div style="flex:1;min-width:0">
+            <div class="broker-name">${esc(b.name)}</div>
+            <div class="broker-type">${esc(meta.type || '')}${meta.country ? ' · ' + esc(meta.country) : ''}</div>
+          </div>
+          <div class="broker-tag ${s.cls}">${s.tag}</div>
+        </div>
+        ${b.detail ? `<div class="broker-how">${esc(b.detail)}</div>` : ''}
+        ${b.status !== 'clear' && link ? `<a class="broker-remove" href="${esc(link)}" target="_blank" rel="noopener">🔗 ${b.status==='exposed'?'See & remove':'Check / opt out'} →</a>` : ''}
+      </div>`;
+  }).join('');
+
+  html += `
+    <div class="tool-note" style="padding:10px 4px 2px">
+      ${sent > 0 ? `Pre-written opt-out letters for ${sent} broker(s) are saved in <b>data/opt_out_requests/</b>.` : ''}
+      Confirmed = your name was found live. Blocked = the site stops bots (open the link to check yourself).
+    </div>`;
+
+  el('brokerList').innerHTML = html;
+}
+
+// ── ACTIONS ─────────────────────────────────────────────────────────────────
+function toggleExpand(id) { expanded = expanded === id ? null : id; poll(); }
+
+async function doApprove(id, action, note = '') {
+  let r = {};
+  try {
+    r = await (await fetch(API + '/approve', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({threat_id: id, action, note})
+    })).json();
+  } catch(e) {}
+  // Tell the user what actually happened (success or the real error).
+  if (r.status === 'error') alert('⚠ Could not complete: ' + (r.message || 'unknown error'));
+  else if (action === 'fix') alert('✅ ' + (r.message || 'Fixed.'));
+  else if (action === 'respond') alert('💬 ' + (r.message || 'Feedback saved.'));
+  poll();
+}
+
+// Escape a path so it survives being embedded in an inline onclick string literal.
+function jsStr(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+
+// Copy the flagged file's full path to the clipboard so you can paste it in Finder/Terminal.
+async function copyPath(path) {
+  try { await navigator.clipboard.writeText(path); alert('📋 Path copied:\n' + path); }
+  catch (e) { prompt('Copy this path:', path); }
+}
+
+// Ask the server to reveal the flagged file in Finder so you can inspect it before deciding.
+async function revealFile(id) {
+  try {
+    const r = await (await fetch(API + '/reveal', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ threat_id: id })
+    })).json();
+    if (r.status !== 'ok') alert('⚠ ' + (r.message || 'Could not reveal the file'));
+  } catch (e) { alert('Error: ' + e.message); }
+}
+
+// RESPOND — the 4th human-in-the-loop decision: teach the agent instead of yes/no.
+function doRespond(id) {
+  const note = prompt('Tell the agent why (it will remember this and stop re-alerting):\n' +
+                      'e.g. "This is my own script — it\'s safe."');
+  if (note && note.trim()) doApprove(id, 'respond', note.trim());
+}
+
+async function doScan(mode = 'full') {
+  // Background scan — no blocking overlay; the top banner shows progress.
+  el('scanBtn').disabled = true;
+  set('scanBtnText', 'SCANNING');
+  set('scanBtnIcon', '⟳');
+
+  try {
+    await fetch(API + '/scan', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({mode})
+    });
+  } catch(e) {}
+
+  setTimeout(poll, 2000);
+  setTimeout(poll, 6000);
+  setTimeout(poll, 15000);
+  setTimeout(() => {
+    el('scanOverlay').classList.remove('active');
+    el('scanBtn').disabled = false;
+    set('scanBtnText', 'SCAN NOW');
+    set('scanBtnIcon', '▶');
+  }, 20000);
+}
+
+function animateScanOverlay() {
+  const details = {
+    email:   ['Fetching emails from inbox…', 'Analysing 50 emails for phishing…', 'Checking sender reputation…', 'Scanning URLs and attachments…', 'Email scan complete'],
+    file:    ['Scanning Downloads folder…', 'Checking file hashes…', 'Running heuristic analysis…', 'Checking VirusTotal database…', 'File scan complete'],
+    network: ['Getting active connections…', 'Checking foreign IP addresses…', 'Querying AbuseIPDB…', 'Checking for suspicious ports…', 'Network scan complete'],
+  };
+
+  let step = 0;
+  const timer = setInterval(() => {
+    step++;
+    if (step >= 5) { clearInterval(timer); return; }
+    set('emailDetail',   details.email[step]   || '');
+    set('fileDetail',    details.file[step]    || '');
+    set('networkDetail', details.network[step] || '');
+    if (step === 4) {
+      ['email','file','network'].forEach(a => {
+        el(a + 'AgentStatus').className = 'ap-status done';
+        set(a + 'AgentStatus', 'DONE');
+        const bar = el(a + 'Bar');
+        bar.className = 'ap-bar-fill';
+        bar.style.width = '100%';
+      });
+    }
+  }, 3500);
+}
+
+// ── FOOTPRINT: location → applicable law ─────────────────────────────────────
+function fpCountryChanged() {
+  el('fpState').style.display = el('fpCountry').value === 'US' ? 'block' : 'none';
+}
+async function setLocation() {
+  const country = el('fpCountry').value;
+  const statev  = el('fpState').value.trim();
+  el('fpLawNote').textContent = 'Looking up your law…';
+  let res = {};
+  try {
+    res = await (await fetch(API + '/footprint/jurisdiction', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({country, state: statev})
+    })).json();
+  } catch(e) {}
+  if (res.law) {
+    el('fpLawNote').innerHTML = `✅ <b>${esc(res.law)}</b> — `
+      + (res.enforceable ? `respond within ${res.deadline_days} days; complain to ${esc(res.regulator||'your regulator')} if ignored.`
+                         : `${esc(res.note||'')}`);
+  } else {
+    el('fpLawNote').textContent = 'Could not set location.';
+  }
+}
+
+// ── FOOTPRINT: email the removal plan (Tier-3, user-approved) ────────────────
+async function doSendPlan() {
+  const btn = el('fpSendBtn'); btn.disabled = true; btn.textContent = '📧 Sending…';
+  let res = {};
+  try { res = await (await fetch(API + '/footprint/send', {method:'POST'})).json(); } catch(e) {}
+  btn.textContent = res.ok ? '✅ Sent to your inbox' : ('⚠ ' + (res.message || 'Failed'));
+  setTimeout(() => { btn.disabled = false; btn.textContent = '📧 Email me my removal plan'; }, 4000);
+}
+
+// ── NETWORK: live connections ────────────────────────────────────────────────
+async function checkNetwork() {
+  const btn = el('netBtn'); btn.disabled = true; btn.textContent = '↻ Checking…';
+  el('netList').innerHTML = '<div class="tool-note">Reading active connections…</div>';
+  try {
+    const d = await (await fetch(API + '/network')).json();
+    set('netForeign', d.foreign_count);
+    set('netFlagged', d.flagged);
+    el('netPill').style.color = d.flagged > 0 ? 'var(--red)' : 'var(--green)';
+    el('netPill').innerHTML = `<div class="pill-dot"></div>${d.flagged > 0 ? d.flagged + ' FLAGGED' : 'CLEAN'}`;
+    const ips = (d.foreign_ips || []);
+    el('netList').innerHTML = ips.length
+      ? `<div style="font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px">External addresses (${d.checked_at})</div>`
+        + ips.map(ip => {
+            const bad = (d.suspicious||[]).some(s => s.ip === ip);
+            return `<div class="net-ip ${bad?'bad':''}">${esc(ip)}${bad?' ⚠ suspicious port':''}</div>`;
+          }).join('')
+      : '<div class="tool-note">No external connections right now — all local.</div>';
+  } catch(e) {
+    el('netList').innerHTML = '<div class="tool-note">Could not read connections.</div>';
+  } finally { btn.disabled = false; btn.textContent = '↻ Check now'; }
+}
+
+// ── HISTORY: resolved threats ────────────────────────────────────────────────
+function renderHistory(resolved) {
+  el('histPill').innerHTML = `<div class="pill-dot"></div>${resolved.length}`;
+  el('histPill').style.color = resolved.length ? 'var(--purple)' : 'var(--muted)';
+  if (!resolved.length) {
+    el('historyList').innerHTML = '<div class="tool-note" style="padding:14px">No resolved items yet. Quarantined &amp; acknowledged threats appear here.</div>';
+    return;
+  }
+  el('historyList').innerHTML = resolved.slice(0, 30).map(t => `
+    <div class="hist-item">
+      <div class="ht">${esc(t.title || 'Threat')}</div>
+      <div class="hr">✓ ${esc(t.status || 'resolved')}${t.resolved_at ? ' · ' + fmt(t.resolved_at) : ''} · ${esc(t.category || '')}</div>
+      ${t.restorable ? `<button class="action-btn dismiss" style="margin-top:6px" onclick="doRestore('${t.id}')">↩ Restore (false positive)</button>` : ''}
+    </div>`).join('');
+}
+
+async function doRestore(id) {
+  if (!confirm('Restore this quarantined file to its original location?\nOnly do this if you are sure it was a false positive.')) return;
+  try {
+    const r = await fetch(API + '/restore', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ threat_id: id })
+    });
+    const d = await r.json();
+    if (d.status !== 'ok') alert(d.message || 'Restore failed');
+    poll();
+  } catch (e) { alert('Restore error: ' + e.message); }
+}
+
+// ── SECURITY TOOLS: CODE AUDIT + WEBSITE SCAN ────────────────────────────────
+function codeTypeChanged() {
+  const t = el('codeType').value;
+  el('codeSnippet').style.display = (t === 'snippet') ? 'block' : 'none';
+  el('codeValue').style.display   = (t === 'snippet') ? 'none'  : 'block';
+  el('codeEco').style.display     = (t === 'dependency') ? 'block' : 'none';
+  const ph = { path:'~/path/to/file-or-folder', dependency:'package-name (e.g. lodash)',
+               repo:'https://github.com/org/repo.git' };
+  el('codeValue').placeholder = ph[t] || '';
+}
+
+function sevClass(s){ return ['critical','high','medium','low'].includes(s) ? s : 'low'; }
+
+async function doCodeAudit() {
+  const type = el('codeType').value;
+  const value = (type === 'snippet') ? el('codeSnippet').value : el('codeValue').value;
+  if (!value.trim()) { el('codeResult').innerHTML = '<div class="tool-note">Enter something to audit.</div>'; return; }
+  const btn = el('codeBtn'); btn.disabled = true; btn.textContent = '⟳ Auditing…';
+  el('codeResult').innerHTML = '<div class="tool-note">Running static analysis…</div>';
+  try {
+    const r = await fetch(API + '/audit/code', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ target_type:type, value, ecosystem: el('codeEco').value })
+    });
+    renderCodeResult(await r.json());
+  } catch(e) {
+    el('codeResult').innerHTML = '<div class="tool-note">Error: '+esc(e.message)+'</div>';
+  } finally { btn.disabled = false; btn.textContent = '▶ Audit code'; }
+}
+
+function renderCodeResult(d) {
+  if (d.error) { el('codeResult').innerHTML = '<div class="tool-note">Error: '+esc(d.error)+'</div>'; return; }
+  const rep = d.report || {};
+  const raw = rep.threats || [];
+  const issues = rep.issues_found || 0;
+  const worst = (rep.worst_severity || 'clean');
+  const hasVerdict = !!(d.summary && d.summary.trim());
+  // The badge/count reflect the RAW first-pass pattern scan; the agent's semantic verdict
+  // (d.summary) is the real conclusion and goes first, front-and-center.
+  const badge = issues === 0 ? 'safe' : (['critical','high'].includes(worst) ? 'danger' : 'caution');
+  const label = issues === 0 ? 'CLEAN' : worst.toUpperCase();
+  let html = '<div class="tool-verdict"><span class="verdict-badge '+badge+'">'+label+'</span>'
+           + '<span style="font-family:var(--mono);font-size:11px;color:var(--muted)">'
+           + esc(rep.scanned||'') + ' · ' + issues + ' raw match'+(issues===1?'':'es')+'</span></div>';
+
+  // 1) THE AGENT'S VERDICT — the smart, filtered conclusion after semantic review.
+  if (hasVerdict) {
+    html += '<div class="code-verdict">'
+          + '<div class="code-verdict-label">AI security verdict — after semantic review</div>'
+          + '<div class="code-verdict-body">'+esc(d.summary)+'</div></div>';
+  }
+
+  // 2) RAW SCANNER FIRST-PASS — collapsed, clearly labeled as unfiltered pattern hits
+  //    (may include false positives). Trust the verdict above, not this list.
+  if (raw.length) {
+    let inner = '';
+    raw.slice(0,25).forEach(t => {
+      const sev = sevClass(t.severity);
+      inner += '<div class="tool-finding '+sev+'">'+esc(t.title)
+            + (t.findings && t.findings[0] ? '<br><span style="color:var(--muted)">'+esc(t.findings[0])+'</span>' : '')
+            + '</div>';
+    });
+    const open = hasVerdict ? '' : ' open';   // if no verdict, show the raw hits expanded
+    html += '<details class="raw-findings"'+open+'><summary>▸ Raw scanner first-pass ('
+          + raw.length + ' pattern match'+(raw.length===1?'':'es')
+          + ' — may include false positives)</summary>'
+          + inner
+          + '<div class="loc-hint">These are unfiltered pattern matches from the first-pass scanner, '
+          + 'before the AI reviewed them in context. The verdict above is the agent\'s reviewed conclusion.</div>'
+          + '</details>';
+  }
+  if (rep.note) html += '<div class="tool-note">'+esc(rep.note)+'</div>';
+  if (!hasVerdict && !raw.length && issues === 0)
+    html += '<div class="tool-note">No issues found.</div>';
+  el('codeResult').innerHTML = html;
+}
+
+async function doWebsiteScan() {
+  const url = el('webUrl').value.trim();
+  if (!url) { el('webResult').innerHTML = '<div class="tool-note">Enter a URL.</div>'; return; }
+  const btn = el('webBtn'); btn.disabled = true; btn.textContent = '⟳';
+  el('webResult').innerHTML = '<div class="tool-note">Passively checking '+esc(url)+'…</div>';
+  try {
+    const r = await fetch(API + '/scan/website', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ url })
+    });
+    renderWebResult(await r.json());
+  } catch(e) {
+    el('webResult').innerHTML = '<div class="tool-note">Error: '+esc(e.message)+'</div>';
+  } finally { btn.disabled = false; btn.textContent = '▶ Scan'; }
+}
+
+function renderWebResult(d) {
+  if (d.error) { el('webResult').innerHTML = '<div class="tool-note">Error: '+esc(d.error)+'</div>'; return; }
+  const rep = d.report || {};
+  const grade = rep.grade || '—';
+  const score = (rep.safety_score != null) ? rep.safety_score : '—';
+  const badge = grade === 'SAFE' ? 'safe' : grade === 'CAUTION' ? 'caution' : 'danger';
+  const color = grade === 'SAFE' ? 'var(--green)' : grade === 'CAUTION' ? 'var(--amber)' : 'var(--red)';
+  let html = '<div class="tool-verdict"><span class="tool-score" style="color:'+color+'">'+score+'</span>'
+           + '<span style="font-family:var(--mono);font-size:11px;color:var(--muted)">/100</span>'
+           + '<span class="verdict-badge '+badge+'">'+grade+'</span>'
+           + '<span style="font-family:var(--mono);font-size:11px;color:var(--muted)">'+esc(rep.scanned||'')+'</span></div>';
+  (rep.all_findings || []).slice(0,12).forEach(f => {
+    const m = f.match(/^\[(\w+)\]\s*(.*)$/);
+    const sev = m ? sevClass(m[1]) : 'low';
+    html += '<div class="tool-finding '+sev+'">'+esc(m ? m[2] : f)+'</div>';
+  });
+  if ((rep.all_findings||[]).length === 0) html += '<div class="tool-note">No issues — TLS valid, headers present, good reputation.</div>';
+  if (d.summary) html += '<div class="tool-summary">'+esc(d.summary)+'</div>';
+  el('webResult').innerHTML = html;
+}
+
+// ── REASONING LEAD — lives in the nav bar; full detail opens in a modal ──────
+let lastSynth = null;
+function renderSynthesis(sy) {
+  if (!sy || !sy.story) return;
+  lastSynth = sy;
+  // The only on-page footprint is the nav button's status dot (severity-coloured).
+  const dot = el('reasonNavDot');
+  if (dot) dot.className = 'nav-dot ' + gradeClass(severityToGrade(sy.severity));
+}
+// Map a threat severity to the STRONG/OK/WEAK scale the dot/chips use.
+function severityToGrade(sev) {
+  if (['critical','high'].includes(sev)) return 'WEAK';
+  if (['medium','low'].includes(sev))    return 'OK';
+  return 'STRONG';
+}
+
+// ── NIST CSF 2.0 coverage — maps CyberOfficer onto the 6 framework functions ──
+function renderNist(d) {
+  d = d || {};
+  const osi = d.osi || {}, st = d.stats || {}, siem = d.siem || {};
+  const fns = [
+    { fn: 'Govern', isNew: true, status: siem.events ? 'partial' : 'gap',
+      desc: 'SIEM audit trail + traceability (SOC 2). Wazuh-compatible event log.',
+      live: siem.events ? (siem.events + ' events → SIEM log') : 'Planned — Wazuh + tickets' },
+    { fn: 'Identify', status: 'built',
+      desc: 'Asset & posture scans, OSI assessment, data-broker footprint.',
+      live: 'OSI posture ' + (osi.score != null ? osi.score + '/100' : '—') },
+    { fn: 'Protect', status: 'built',
+      desc: 'Shield content filter, VPN (WARP), and DLP outbound-exfiltration detection.',
+      live: 'VPN ' + (d.vpn_active ? 'ON' : 'off') + ' · Shield ' + (d.shield_active ? 'ON' : 'off') + ' · DLP on' },
+    { fn: 'Detect', status: 'built',
+      desc: 'Six parallel agents: email, file, network, code, web, footprint.',
+      live: (d.scanning ? 'Scanning…' : 'Idle') + ' · ' + (d.threat_count || 0) + ' open' },
+    { fn: 'Respond', status: 'built',
+      desc: 'Tier-3 approval-gated remediation — the agent proposes, you approve.',
+      live: (st.threats_resolved || 0) + ' resolved' },
+    { fn: 'Recover', status: 'built',
+      desc: 'Restore-from-quarantine (undo false positives) + cross-session lessons-learned memory.',
+      live: 'Memory active · restore ready' },
+  ];
+  const label = { built: 'BUILT', partial: 'PARTIAL', gap: 'GAP' };
+  const grid = el('nistGrid');
+  if (!grid) return;
+  grid.innerHTML = fns.map(f =>
+    '<div class="nist-card ' + f.status + '">'
+    + '<div class="nist-fn">' + f.fn + (f.isNew ? '<span class="nist-new">NEW IN 2.0</span>' : '') + '</div>'
+    + '<div class="nist-desc">' + esc(f.desc) + '</div>'
+    + '<div class="nist-live">' + esc(f.live) + '</div>'
+    + '<div class="nist-status ' + f.status + '">' + label[f.status] + '</div>'
+    + '</div>').join('');
+}
+
+// The popup: shows the brain's INPUTS (what each agent found + which layers it weighed)
+// and its OUTPUT (the correlated verdict) — i.e. what it's thinking and reasoning.
+function openReasoning() {
+  const sy = lastSynth;
+  if (!sy) {
+    el('reasonBody').innerHTML = '<div class="tool-note">No correlated verdict yet. '
+      + 'Run a full scan — the Reasoning Lead produces its cross-layer verdict at the end of each sweep.</div>';
+    el('reasonOverlay').classList.add('active');
+    return;
+  }
+  const d = sy.details || {};
+  const sev = (sy.severity || 'clean');
+  const badge = ['critical','high'].includes(sev) ? 'danger'
+              : ['medium','low'].includes(sev) ? 'caution' : 'safe';
+  let html = '';
+
+  // 1) The conclusion
+  html += '<div class="reason-label">Verdict <span style="margin-left:6px"><span class="verdict-badge '
+        + badge+'">'+(sev==='clean'?'ALL CLEAR':sev.toUpperCase())+'</span></span></div>';
+  html += '<div class="synth-verdict">'+esc(sy.story)+'</div>';
+  const src = sy.correlated ? 'Correlated across all agents + OSI layers'
+                            : 'Summary mode — set ANTHROPIC_API_KEY for full correlation';
+  html += '<div class="synth-meta"><span>'+esc(src)+'</span><span class="dot"></span>'
+        + '<span>'+(sy.threat_count||0)+' threat'+((sy.threat_count===1)?'':'s')+'</span>'
+        + (sy.at ? '<span class="dot"></span><span>'+esc(sy.at)+'</span>' : '')+'</div>';
+
+  // 2) What each agent reported (the inputs it correlated)
+  html += '<div class="reason-label">What each agent found</div>';
+  (d.agents || []).forEach(a => {
+    html += '<div class="reason-agent">'
+          + '<div class="reason-agent-head"><span class="reason-agent-dot"></span>'+esc(a.agent||'agent')+'</div>'
+          + (a.summary ? '<div class="reason-agent-sum">'+esc(a.summary)+'</div>' : '');
+    (a.threats||[]).forEach(t => { html += '<div class="tool-finding high" style="margin-top:6px">'+esc(t)+'</div>'; });
+    if (!a.summary && !(a.threats||[]).length) html += '<div class="reason-agent-sum">No findings.</div>';
+    html += '</div>';
+  });
+  if (!(d.agents||[]).length) html += '<div class="tool-note">No agent inputs recorded for this run.</div>';
+
+  // 3) The OSI layers it weighed
+  const osi = d.osi || {};
+  if ((osi.layers||[]).length) {
+    const gc = gradeClass(osi.grade);
+    html += '<div class="reason-label">OSI layers weighed '
+          + '<span class="osi-chip '+gc+'" style="margin-left:6px">'+esc(osi.grade||'?')+' · '
+          + esc(String(osi.score!=null?osi.score:'?'))+'/100</span></div>';
+    osi.layers.forEach(l => {
+      html += '<div class="reason-osi-row">'
+            + '<span class="reason-osi-id">L'+l.layer+'</span>'
+            + '<span class="reason-osi-name">'+esc(l.name)+'</span>'
+            + '<span class="reason-osi-sum">'+esc(l.summary||l.grade||'')+'</span></div>';
+    });
+    (osi.issues||[]).forEach(i => { html += '<div class="tool-finding medium" style="margin-top:6px">'+esc(i)+'</div>'; });
+  }
+
+  el('reasonBody').innerHTML = html;
+  el('reasonOverlay').classList.add('active');
+}
+function closeReasoning() { el('reasonOverlay').classList.remove('active'); }
+
+// ── OSI 7-LAYER ASSESSMENT ───────────────────────────────────────────────────
+async function doOsiScan() {
+  const btn = el('osiBtn'); btn.disabled = true; btn.textContent = 'Assessing…';
+  el('osiResult').innerHTML = '<div class="tool-note" style="padding:14px 18px">Inspecting layers L7 → L5 of this machine…</div>';
+  try {
+    const r = await fetch(API + '/scan/osi', { method:'POST' });
+    renderOsiResult(await r.json());
+  } catch(e) {
+    el('osiResult').innerHTML = '<div class="tool-note" style="padding:14px 18px">Error: '+esc(e.message)+'</div>';
+  } finally { btn.disabled = false; btn.textContent = 'Assess machine'; }
+}
+
+function gradeClass(g){ return g === 'STRONG' ? 'strong' : g === 'OK' ? 'ok' : g === 'WEAK' ? 'weak' : ''; }
+
+function renderOsiResult(d) {
+  if (!d) return;
+  if (d.error) { el('osiResult').innerHTML = '<div class="tool-note" style="padding:0 18px 16px">Error: '+esc(d.error)+'</div>'; return; }
+  const rep    = d.report || {};
+  const layers = (rep.layers || []).filter(l => l.checked);   // only assessed layers
+  if (!layers.length && !d.summary) return;
+  const grade = rep.grade || '—', score = (rep.score != null) ? rep.score : '—';
+  const gc = gradeClass(grade);
+
+  el('osiVerdict').innerHTML = gc ? '<span class="osi-chip '+gc+'">'+esc(grade)+'</span>' : '';
+
+  let html = '<div class="intel-head">'
+    + '<span class="intel-score '+gc+'">'+score+'</span><span class="intel-unit">/100</span>'
+    + '<span class="intel-grade '+gc+'">'+esc(grade)+'</span>'
+    + '<span class="intel-caption">'+layers.length+' layers assessed</span></div>';
+
+  html += '<div class="osi-stack">';
+  layers.forEach(l => {
+    const lg = gradeClass(l.grade);
+    html += '<div class="osi-layer '+lg+'">'
+          + '<span class="osi-layer-id">L'+l.number+'</span>'
+          + '<div class="osi-layer-main">'
+          +   '<div class="osi-layer-name">'+esc(l.name)+'</div>'
+          +   '<div class="osi-layer-sum">'+esc(l.summary || l.role || '')+'</div>'
+          + '</div>'
+          + '<span class="osi-chip '+lg+'">'+esc(l.grade)+'</span>';
+    if ((l.threats || []).length) {
+      html += '<div class="osi-layer-findings">';
+      l.threats.slice(0,5).forEach(t => {
+        html += '<div class="tool-finding '+sevClass(t.severity)+'">'+esc(t.title)+'</div>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+  });
+  html += '</div>';
+
+  if (d.summary) html += '<div style="padding:0 18px 16px"><div class="tool-summary">'+esc(d.summary)+'</div></div>';
+  el('osiResult').innerHTML = html;
+}
+
+// ── WEBSOCKET ────────────────────────────────────────────────────────────────
+function wsConnect() {
+  try {
+    const ws = new WebSocket(WS_URL);
+    ws.onmessage = ev => {
+      try {
+        const m = JSON.parse(ev.data);
+        if (m.type === 'osi_scan_result') {
+          renderOsiResult(m.result);   // live layer breakdown
+          if (m.data) render(m.data);
+        } else if (m.data || m.type === 'state' || m.type === 'scan_complete') {
+          render(m.data || m);
+        } else if (m.type === 'scan_started') {
+          poll();   // refresh quietly — no blocking overlay
+        }
+      } catch(e) {}
+    };
+    ws.onclose = () => setTimeout(wsConnect, 3000);
+  } catch(e) {}
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+poll();
+setInterval(poll, 8000);
+wsConnect();
+</script>
+</body>
+</html>

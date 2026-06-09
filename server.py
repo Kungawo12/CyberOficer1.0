@@ -1,0 +1,720 @@
+"""
+CyberOfficer Web Server — FastAPI
+Serves the dashboard and provides the API for tray, n8n, and the dashboard UI.
+"""
+
+import json
+import asyncio
+import datetime
+from pathlib import Path
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, BackgroundTasks
+from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+import state
+from tools.vpn_tools import vpn_connect, vpn_disconnect, vpn_is_connected
+
+app = FastAPI(title="CyberOfficer", version="1.0.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+# ── Serve dashboard pages ──────────────────────────────────────────────────────
+@app.get("/", response_class=HTMLResponse)
+async def dashboard():
+    return HTMLResponse((Path(__file__).parent / "dashboard" / "index.html").read_text())
+
+@app.get("/posture", response_class=HTMLResponse)
+async def posture_page():
+    return HTMLResponse((Path(__file__).parent / "dashboard" / "posture.html").read_text())
+
+@app.get("/analytics", response_class=HTMLResponse)
+async def analytics_page():
+    return HTMLResponse((Path(__file__).parent / "dashboard" / "analytics.html").read_text())
+
+@app.get("/api/metrics")
+async def metrics_report():
+    """History of every scan — powers the Analytics/trends page (your own Datadog)."""
+    hist = state.get_metrics()
+    st = state.app_state["stats"]
+    return {
+        "history": hist[-60:],                                   # last 60 scans for the chart
+        "total_scans":     len(hist),
+        "total_threats":   sum(h.get("threats", 0) for h in hist),
+        "threats_caught":  st.get("threats_found", 0),
+        "threats_resolved": st.get("threats_resolved", 0),
+        "emails_scanned":  st.get("emails_scanned", 0),
+        "files_scanned":   st.get("files_scanned", 0),
+    }
+
+
+# ── REST API ───────────────────────────────────────────────────────────────────
+@app.get("/api/state")
+async def get_state():
+    return state.get_state_snapshot()
+
+
+@app.get("/api/posture")
+async def posture_report():
+    """Consolidated self-assessment of THIS machine — the Security Posture page data."""
+    from tools.network_tools import assess_network_security
+    from tools.file_tools import assess_file_security
+    from tools.email_tools import assess_email_security
+    from tools.recon_tools import scan_my_attack_surface
+    net  = await asyncio.to_thread(assess_network_security)
+    fil  = await asyncio.to_thread(assess_file_security)
+    eml  = await asyncio.to_thread(assess_email_security)
+    surf = await asyncio.to_thread(scan_my_attack_surface)
+
+    checks = [
+        {"cat": "Network", "name": "VPN active",            "ok": net.get("vpn"),        "fix": ""},
+        {"cat": "Network", "name": "Firewall on",           "ok": net.get("firewall"),   "fix": "enable_firewall"},
+        {"cat": "System",  "name": "Gatekeeper on",         "ok": net.get("gatekeeper"), "fix": "enable_gatekeeper"},
+        {"cat": "System",  "name": "System Integrity (SIP)","ok": net.get("sip"),        "fix": ""},
+        {"cat": "Disk",    "name": "FileVault encryption",  "ok": fil.get("filevault"),  "fix": ""},
+        {"cat": "Disk",    "name": "No exposed secrets",    "ok": fil.get("secret_files", 0) == 0, "fix": ""},
+        {"cat": "Email",   "name": "SPF anti-spoofing",     "ok": eml.get("spf", True),  "fix": ""},
+        {"cat": "Email",   "name": "DMARC anti-spoofing",   "ok": eml.get("dmarc", True), "fix": ""},
+    ]
+    passed = sum(1 for c in checks if c["ok"])
+    score  = round(passed / len(checks) * 100)
+    return {
+        "score": score, "passed": passed, "total": len(checks),
+        "grade": "STRONG" if score >= 90 else "OK" if score >= 70 else "WEAK",
+        "checks": checks,
+        "exposed_ports": surf.get("exposed_count", 0),
+        "listening": surf.get("listening_count", 0),
+        "checked_at": datetime.datetime.now().strftime("%H:%M, %d %b"),
+    }
+
+
+class FixRequest(BaseModel):
+    fix_action: str
+
+@app.post("/api/fix")
+async def apply_fix(req: FixRequest):
+    """TIER-3: apply one hardening fix from the Posture page (user clicked + approves password)."""
+    from tools.recon_tools import remediate
+    res = await asyncio.to_thread(remediate, req.fix_action)
+    state.log(f"Posture fix '{req.fix_action}': {res.get('message','')}",
+              "ok" if res.get("ok") else "warn", "network-agent")
+    return res
+
+
+class ScanRequest(BaseModel):
+    mode: str = "full"   # full | email | files | network | footprint
+
+@app.post("/api/scan")
+async def trigger_scan(req: ScanRequest, background_tasks: BackgroundTasks):
+    if state.app_state["scanning"]:
+        return {"status": "already_scanning"}
+    background_tasks.add_task(_run_scan, req.mode)
+    return {"status": "started", "mode": req.mode}
+
+
+class ApprovalRequest(BaseModel):
+    threat_id: str
+    action:    str   # approve actions: quarantine|delete|fix  ·  reject: dismiss  ·  respond
+    note:      str = ""   # free-text feedback for the "respond" decision
+
+@app.post("/api/approve")
+async def approve_action(req: ApprovalRequest):
+    """
+    Tier-3 — the ONLY place a change happens, and only because the user clicked it.
+    Four human-in-the-loop decisions (borrowed from LangGraph's HITL model):
+      • APPROVE  (quarantine/delete/fix) → apply the proposed action
+      • REJECT   (dismiss)               → don't act
+      • RESPOND  (note)                  → give the agent FEEDBACK instead of yes/no;
+                                           it's saved to memory so the agent learns
+      • EDIT     (future)                → apply with a tweaked parameter
+    """
+    threat = next((t for t in state.app_state["threats"] if t.get("id") == req.threat_id), None)
+
+    # RESPOND — not approve/reject. The user teaches the agent ("this is fine, it's my
+    # own script"). We save that to memory (so it won't re-alert) and resolve the item;
+    # no system change is made. This is the highest-value new decision type.
+    if req.action == "respond":
+        if threat:
+            try:
+                from tools.memory import remember
+                remember(f"User feedback on '{str(threat.get('title',''))[:120]}': {req.note[:300]}",
+                         tags=f"feedback {threat.get('category','')}", agent="user-feedback",
+                         mtype="episodic", namespace="incidents")
+            except Exception:
+                pass
+            try:
+                from tools.siem_tools import log_approval
+                log_approval(threat, "responded")
+            except Exception:
+                pass
+        state.resolve_threat(req.threat_id, "noted")
+        await _broadcast({"type": "threat_resolved", "id": req.threat_id, "action": "respond"})
+        return {"status": "ok", "message": "Feedback saved — the agent will remember this next time."}
+
+    if req.action == "quarantine":
+        _quarantine_threat(req.threat_id)
+
+    elif req.action == "delete":
+        # Delete = an EMAIL (has message_id) OR a FILE/virus (has file_path).
+        # Demo threats short-circuit the real provider call (no OAuth needed).
+        if threat and threat.get("demo") and threat.get("message_id"):
+            state.log("Demo email deleted (simulated)", "ok", "email-agent")
+        elif threat and threat.get("message_id"):
+            from tools.email_tools import delete_email
+            res = await asyncio.to_thread(delete_email, threat.get("provider", ""), threat["message_id"])
+            state.log(f"Email delete: {res.get('message','')}", "ok" if res.get("ok") else "warn", "email-agent")
+            if not res.get("ok"):
+                return {"status": "error", "message": res.get("message", "delete failed")}
+        elif threat and threat.get("file_path"):
+            res = _delete_file_threat(req.threat_id)
+            if not res.get("ok"):
+                return {"status": "error", "message": res.get("message", "delete failed")}
+
+    success_msg = ""
+    if req.action == "fix" and threat and threat.get("demo") and threat.get("fix_action"):
+        # Demo threat: show the SOAR flow without touching the real firewall / sudo.
+        success_msg = f"Simulated: would apply '{threat['fix_action']}' (Tier-3, needs your approval)."
+        state.log(success_msg, "ok", "network-agent")
+    elif req.action == "fix" and threat and threat.get("fix_action"):
+        # Step-3 remediation: apply a hardening fix (e.g. block IP, enable firewall) — Tier-3.
+        from tools.recon_tools import remediate
+        res = await asyncio.to_thread(remediate, threat["fix_action"])
+        state.log(f"Fix '{threat['fix_action']}': {res.get('message','')}",
+                  "ok" if res.get("ok") else "warn", "network-agent")
+        if not res.get("ok"):
+            return {"status": "error", "message": res.get("message", "fix failed")}
+        success_msg = res.get("message", "Fixed")
+
+    label = {"quarantine": "quarantined", "delete": "deleted", "dismiss": "dismissed",
+             "reject": "dismissed", "fix": "fixed"}.get(req.action, "resolved")
+    # SIEM audit trail: record the human Tier-3 decision (who approved what).
+    if threat:
+        try:
+            from tools.siem_tools import log_approval
+            log_approval(threat, label)
+        except Exception:
+            pass
+        # RECOVER — lessons learned: remember the outcome so future scans resolve faster
+        # and don't re-alert on things you already handled.
+        try:
+            from tools.memory import remember
+            extra = f" — user note: {req.note[:200]}" if req.note else ""
+            remember(f"{label}: {str(threat.get('title',''))[:140]}{extra}",
+                     tags=f"resolved recover {threat.get('category','')} {label}", agent="recover",
+                     mtype="episodic", namespace="incidents")
+        except Exception:
+            pass
+    state.resolve_threat(req.threat_id, label)
+    await _broadcast({"type": "threat_resolved", "id": req.threat_id, "action": req.action})
+    return {"status": "ok", "message": success_msg}
+
+
+class RestoreRequest(BaseModel):
+    threat_id: str
+
+@app.post("/api/restore")
+async def restore_action(req: RestoreRequest):
+    """
+    RECOVER: undo a quarantine — decrypt the file back to its original location.
+    For false positives: the agent quarantined it, you decide it was safe, restore it.
+    Restoring a virus you actually want gone is your call (Tier-3, your click).
+    """
+    pool = state.app_state["resolved"] + state.app_state["threats"]
+    threat = next((t for t in pool if t.get("id") == req.threat_id), None)
+    if not threat or not threat.get("quarantine_path"):
+        return {"status": "error", "message": "Nothing to restore for this item"}
+    enc  = Path(threat["quarantine_path"])
+    orig = threat.get("original_path") or threat.get("file_path")
+    if not enc.exists():
+        return {"status": "error", "message": "Quarantined file no longer exists"}
+    try:
+        from tools.vault import decrypt_file
+        Path(orig).parent.mkdir(parents=True, exist_ok=True)
+        decrypt_file(str(enc), orig)
+        enc.unlink()
+        threat["status"] = "restored"
+        threat["restorable"] = False
+        state.log(f"Recovered from quarantine: {Path(orig).name} restored to its original location", "ok", "file-agent")
+        try:
+            from tools.siem_tools import log_system
+            log_system(f"Recovery: restored {Path(orig).name} from quarantine (false positive)", "info")
+        except Exception:
+            pass
+        await _broadcast({"type": "state", "data": state.get_state_snapshot()})
+        return {"status": "ok", "message": f"Restored {Path(orig).name} to its original location"}
+    except Exception as e:
+        state.log(f"Restore failed: {e}", "error", "file-agent")
+        return {"status": "error", "message": str(e)}
+
+
+class RevealRequest(BaseModel):
+    threat_id: str
+
+@app.post("/api/reveal")
+async def reveal_file(req: RevealRequest):
+    """
+    Reveal a flagged file in Finder/Explorer so the user can INSPECT it before deciding
+    to quarantine/delete. Read-only — it only opens the file manager, changes nothing.
+    Only files already in the threat list can be revealed (no arbitrary paths).
+    """
+    pool = state.app_state["threats"] + state.app_state["resolved"]
+    threat = next((t for t in pool if t.get("id") == req.threat_id), None)
+    path = (threat or {}).get("file_path")
+    if not path or not Path(path).exists():
+        return {"status": "error", "message": "File not found (it may have been moved or quarantined)"}
+    import platform, subprocess
+    try:
+        if platform.system() == "Darwin":
+            subprocess.run(["open", "-R", path], timeout=8)            # macOS: reveal in Finder
+        elif platform.system() == "Windows":
+            subprocess.run(["explorer", "/select,", path], timeout=8)  # Windows: highlight in Explorer
+        else:
+            subprocess.run(["xdg-open", str(Path(path).parent)], timeout=8)
+        state.log(f"Revealed flagged file for inspection: {Path(path).name}", "info", "file-agent")
+        return {"status": "ok", "message": "Revealed in your file manager"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.post("/api/demo/seed")
+async def demo_seed():
+    """
+    Inject a set of representative, RESOLVABLE threats so a live demo reliably shows
+    the Quarantine / Delete / Fix-it flow. File threats point at the real planted
+    files (demo_seed.py), so quarantine/delete genuinely move them; email/network
+    ones are simulated on approval (no OAuth/sudo). All carry demo:true for cleanup.
+    """
+    import datetime as _dt
+    from pathlib import Path as _P
+    dl = _P.home() / "Downloads"
+    now = _dt.datetime.now().isoformat()
+    seeded = [
+        {"id": "demo-virus", "title": "🦠 Malware detected: invoice_2026.exe", "severity": "critical",
+         "category": "file", "agent": "file-agent", "status": "open", "actionable": True, "demo": True,
+         "time": now, "file_path": str(dl / "invoice_2026.exe"),
+         "detail": "Matches the EICAR antivirus test signature (flagged by ~65 VirusTotal engines). "
+                   "Quarantine encrypts & isolates it; Delete removes it permanently."},
+        {"id": "demo-script", "title": "⚠ Suspicious script: system_update.sh", "severity": "high",
+         "category": "file", "agent": "file-agent", "status": "open", "actionable": True, "demo": True,
+         "time": now, "file_path": str(dl / "system_update.sh"),
+         "detail": "Contains obfuscated code, a remote download, crypto-miner and keylogger strings."},
+        {"id": "demo-phish", "title": "🎣 Phishing email: 'Your account is suspended'", "severity": "high",
+         "category": "email", "agent": "email-agent", "status": "open", "actionable": True, "demo": True,
+         "time": now, "message_id": "DEMO-MSG-1", "provider": "demo",
+         "detail": "Sender domain spoofs Microsoft; link points to a credential-harvesting page. Delete to remove."},
+        {"id": "demo-ip", "title": "🌐 Malicious connection: 185.220.101.47 (abuse 100/100)", "severity": "high",
+         "category": "network", "agent": "network-agent", "status": "open", "actionable": True, "demo": True,
+         "time": now, "fix_action": "block_ip:185.220.101.47",
+         "detail": "Known abuse/Tor-exit IP. 'Fix it' adds a firewall block rule — a Tier-3 action that needs your approval."},
+    ]
+    for t in seeded:
+        state.add_threat(t)
+    state.update("last_scan", _dt.datetime.now().strftime("%H:%M, %d %b"))
+    state.log(f"Demo: seeded {len(seeded)} sample threats for the walkthrough", "action", "system")
+    await _broadcast({"type": "state"})
+    return {"status": "ok", "seeded": len(seeded)}
+
+
+@app.post("/api/demo/clear")
+async def demo_clear():
+    """Remove all demo-seeded threats (open or resolved) from the dashboard."""
+    with state._lock:
+        n = len([t for t in state.app_state["threats"] if t.get("demo")])
+        state.app_state["threats"] = [t for t in state.app_state["threats"] if not t.get("demo")]
+        state.app_state["resolved"] = [t for t in state.app_state["resolved"] if not t.get("demo")]
+        state.app_state["threat_count"] = len([t for t in state.app_state["threats"] if t.get("status") == "open"])
+    state.log("Demo: cleared seeded threats", "info", "system")
+    await _broadcast({"type": "state"})
+    return {"status": "ok", "cleared": n}
+
+
+@app.post("/api/vpn/on")
+async def vpn_on():
+    res = vpn_connect()
+    state.update("vpn_active", res.get("connected", False))
+    if res.get("ok"):
+        state.log("VPN connected — Cloudflare WARP active", "ok", "vpn")
+    else:
+        state.log(res.get("message", "VPN unavailable"), "warn", "vpn")
+    await _broadcast({"type": "vpn_status", "active": res.get("connected", False),
+                      "installed": res.get("installed", True), "message": res.get("message", "")})
+    return res
+
+
+@app.post("/api/vpn/off")
+async def vpn_off():
+    res = vpn_disconnect()
+    state.update("vpn_active", False)
+    state.log(res.get("message", "VPN disconnected"), "warn", "vpn")
+    await _broadcast({"type": "vpn_status", "active": False,
+                      "installed": res.get("installed", True), "message": res.get("message", "")})
+    return res
+
+
+# ── Combined VPN + Shield ("Protection") — one toggle, one agent ────────────────
+@app.post("/api/protection/on")
+async def protection_on():
+    """Turn on EVERYTHING: WARP (hides IP + blocks adult/malware) AND Shield (games)."""
+    from tools.shield_tools import enable_shield
+    vpn = vpn_connect()                              # IP + adult + malware (no password)
+    state.update("vpn_active", vpn.get("connected", False))
+    shield = await asyncio.to_thread(enable_shield, False, False, True)  # gaming hosts (one password)
+    state.update("shield_active", bool(shield.get("ok")))
+    msg = vpn.get("message", "")
+    vpn_ok = vpn.get("connected", False)
+    # Report the REAL state of each piece — never claim the VPN is on if WARP refused.
+    if vpn_ok and shield.get("ok"):
+        state.log("Protection ON — VPN + adult/malware + games all blocked", "ok", "vpn")
+    elif vpn_ok:
+        state.log(f"VPN on; gaming filter not applied ({shield.get('message','')})", "warn", "vpn")
+    elif shield.get("ok"):
+        state.log(f"Games blocked, but VPN is NOT on: {msg}", "warn", "vpn")
+    else:
+        state.log(f"Protection failed: {msg}", "warn", "vpn")
+    res = {"ok": vpn.get("ok") or shield.get("ok"),
+           "vpn": vpn, "shield": shield,
+           "installed": vpn.get("installed", True), "message": msg}
+    await _broadcast({"type": "protection_status",
+                      "vpn_active": state.app_state["vpn_active"],
+                      "shield_active": state.app_state["shield_active"],
+                      "message": msg, "installed": vpn.get("installed", True)})
+    return res
+
+
+@app.post("/api/protection/off")
+async def protection_off():
+    from tools.shield_tools import disable_shield
+    vpn = vpn_disconnect()
+    state.update("vpn_active", False)
+    shield = await asyncio.to_thread(disable_shield)
+    state.update("shield_active", False)
+    state.log("Protection OFF — VPN disconnected, filtering removed", "warn", "vpn")
+    await _broadcast({"type": "protection_status", "vpn_active": False,
+                      "shield_active": False, "message": "", "installed": vpn.get("installed", True)})
+    return {"ok": True, "vpn": vpn, "shield": shield}
+
+
+class CodeAuditRequest(BaseModel):
+    target_type: str            # snippet | path | dependency | repo
+    value:       str
+    ecosystem:   str = "PyPI"   # only used for dependency checks
+
+@app.post("/api/audit/code")
+async def audit_code(req: CodeAuditRequest):
+    """Run the Code Audit agent on a snippet, local path, dependency, or git repo."""
+    from orchestrator import run_code_audit
+    try:
+        result = await run_code_audit(req.target_type, req.value, req.ecosystem)
+    except Exception as e:
+        state.log(f"Code audit error: {e}", "error", "code-agent")
+        return {"error": str(e)}
+    # Code review is its OWN thing — a review with feedback + fixes — NOT a live
+    # machine threat. So we keep it OUT of the main threat feed and store it
+    # separately for the Code Review panel.
+    state.app_state["code_review"] = {
+        "summary": result.get("summary", ""),
+        "report":  result.get("report", {}),
+        "issues":  result.get("report", {}).get("issues_found", 0),
+        "scanned": result.get("report", {}).get("scanned", ""),
+        "at":      datetime.datetime.now().strftime("%H:%M, %d %b"),
+    }
+    await _broadcast({"type": "code_audit_result", "result": result,
+                      "data": state.get_state_snapshot()})
+    return result
+
+
+class WebsiteScanRequest(BaseModel):
+    url: str
+
+@app.post("/api/scan/website")
+async def scan_website_endpoint(req: WebsiteScanRequest):
+    """Run the passive Website Safety agent on a URL."""
+    from orchestrator import run_website_scan
+    try:
+        result = await run_website_scan(req.url)
+    except Exception as e:
+        state.log(f"Website scan error: {e}", "error", "web-agent")
+        return {"error": str(e)}
+    for t in result.get("threats", []):
+        state.add_threat(t)
+    await _broadcast({"type": "website_scan_result", "result": result,
+                      "data": state.get_state_snapshot()})
+    return result
+
+
+@app.post("/api/scan/osi")
+async def scan_osi_endpoint():
+    """Run an on-demand OSI 7-layer self-assessment of THIS machine (the panel button)."""
+    from orchestrator import run_osi_assessment
+    try:
+        result = await run_osi_assessment()   # stores the panel state itself
+    except Exception as e:
+        state.log(f"OSI scan error: {e}", "error", "reasoning-lead")
+        return {"error": str(e)}
+    await _broadcast({"type": "osi_scan_result", "result": result,
+                      "data": state.get_state_snapshot()})
+    return result
+
+
+class ShieldRequest(BaseModel):
+    block_adult:   bool = True
+    block_malware: bool = True
+    block_gaming:  bool = True
+
+@app.post("/api/shield/on")
+async def shield_on(req: ShieldRequest):
+    """Enable OS-level content/threat filtering (adult + malware DNS, gaming hosts)."""
+    from tools.shield_tools import enable_shield
+    res = await asyncio.to_thread(enable_shield, req.block_adult, req.block_malware, req.block_gaming)
+    if res.get("ok"):
+        state.update("shield_active", True)
+        state.log(f"Shield ON — blocking {', '.join(res.get('categories', []))}", "ok", "shield")
+    else:
+        state.log(f"Shield enable failed: {res.get('message','')}", "warn", "shield")
+    await _broadcast({"type": "shield_status", "active": bool(res.get("ok"))})
+    return res
+
+@app.post("/api/shield/off")
+async def shield_off():
+    from tools.shield_tools import disable_shield
+    res = await asyncio.to_thread(disable_shield)
+    if res.get("ok"):
+        state.update("shield_active", False)
+        state.log("Shield OFF — DNS restored, filtering removed", "warn", "shield")
+    else:
+        state.log(f"Shield disable failed: {res.get('message','')}", "warn", "shield")
+    await _broadcast({"type": "shield_status", "active": not res.get("ok") and state.app_state.get("shield_active", False)})
+    return res
+
+@app.get("/api/shield/status")
+async def shield_status_endpoint():
+    from tools.shield_tools import shield_status
+    return await asyncio.to_thread(shield_status)
+
+
+@app.get("/api/os")
+async def os_info():
+    """Which OS we're on and what it can do — the dashboard uses this to grey out
+    features unavailable on the current platform (instead of letting them fail)."""
+    from oslayer import current
+    a = current()
+    return {"os": a.name, "pretty": a.pretty, "capabilities": a.capabilities()}
+
+
+class AutostartRequest(BaseModel):
+    enabled: bool = True
+
+@app.post("/api/autostart")
+async def autostart(req: AutostartRequest):
+    """Register/unregister run-on-login (LaunchAgent on macOS, registry Run key on Windows)."""
+    from oslayer import current
+    import main
+    res = await asyncio.to_thread(current().set_autostart, req.enabled, main._launch_command())
+    if res.get("ok"):
+        state.log(f"Autostart {'enabled' if req.enabled else 'disabled'}", "ok", "system")
+    return res
+
+
+class JurisdictionRequest(BaseModel):
+    country: str
+    state:   str = ""
+
+@app.post("/api/footprint/jurisdiction")
+async def footprint_jurisdiction(req: JurisdictionRequest):
+    """Save the user's location so the agent knows which privacy law applies."""
+    from tools.jurisdictions import set_jurisdiction
+    res = await asyncio.to_thread(set_jurisdiction, req.country, req.state)
+    state.app_state["footprint"]["jurisdiction"] = res.get("law", "")
+    state.log(f"Location set — applicable law: {res.get('law','')}", "ok", "footprint-agent")
+    return res
+
+
+@app.post("/api/footprint/send")
+async def footprint_send():
+    """
+    TIER-3 action (user-approved): email a consolidated removal plan to the user's
+    own inbox. Sending leaves the machine, so the agent never does this on its own —
+    only this explicit endpoint, triggered by a dashboard button, can.
+    """
+    from tools.footprint_tools import send_removal_plan
+    res = await asyncio.to_thread(send_removal_plan)
+    state.log(res.get("message", "Removal plan send attempted"),
+              "ok" if res.get("ok") else "warn", "footprint-agent")
+    return res
+
+
+@app.get("/api/network")
+async def network_summary():
+    """Live view of active network connections — what the Network agent sees."""
+    from tools.network_tools import check_active_connections
+    res = await asyncio.to_thread(check_active_connections)
+    foreign = res.get("foreign_ips", []) or []
+    return {
+        "foreign_ips":   foreign,
+        "foreign_count": len(foreign),
+        "suspicious":    res.get("suspicious", []),
+        "flagged":       len(res.get("suspicious", []) or []),
+        "clean":         res.get("clean", True),
+        "checked_at":    datetime.datetime.now().strftime("%H:%M:%S"),
+    }
+
+
+@app.get("/api/health")
+async def health():
+    return {"status": "ok", "timestamp": datetime.datetime.now().isoformat()}
+
+
+@app.get("/metrics")
+async def prometheus_metrics():
+    """
+    Prometheus scrape endpoint — exposes CyberOfficer's live posture as time-series
+    metrics so Grafana can render professional dashboards. Reads shared state at
+    scrape time (always current). See monitoring/ for the Prometheus + Grafana stack.
+    """
+    from fastapi.responses import Response
+    from tools import metrics_exporter
+    payload, ctype = metrics_exporter.render()
+    return Response(content=payload, media_type=ctype)
+
+
+# ── WebSocket — live dashboard updates ─────────────────────────────────────────
+@app.websocket("/ws")
+async def websocket_endpoint(ws: WebSocket):
+    await ws.accept()
+    state.ws_clients.append(ws)
+
+    # Send current state immediately on connect
+    await ws.send_json({"type": "state", "data": state.get_state_snapshot()})
+
+    try:
+        while True:
+            await ws.receive_text()   # keep-alive
+    except WebSocketDisconnect:
+        if ws in state.ws_clients:
+            state.ws_clients.remove(ws)
+
+
+async def _broadcast(msg: dict):
+    """Broadcast a message to all connected dashboard clients."""
+    dead = []
+    for ws in state.ws_clients:
+        try:
+            await ws.send_json(msg)
+        except Exception:
+            dead.append(ws)
+    for ws in dead:
+        if ws in state.ws_clients:
+            state.ws_clients.remove(ws)
+
+
+# ── Background scan runner ─────────────────────────────────────────────────────
+async def _run_scan(mode: str):
+    """Run the orchestrator and stream results to the dashboard."""
+    from orchestrator import run_scan
+
+    state.update("scanning", True)
+    state.update("status", f"Scanning: {mode}...")
+    state.log(f"Scan started — mode: {mode}", "action", "orchestrator")
+
+    # Broadcast scan started
+    loop = asyncio.get_event_loop()
+    await _broadcast({"type": "scan_started", "mode": mode})
+
+    try:
+        results = await run_scan(mode)
+
+        # Process and broadcast each finding
+        for finding in results.get("threats", []):
+            state.add_threat(finding)
+            await _broadcast({"type": "new_threat", "threat": finding})
+
+            # Send native notification for HIGH/CRITICAL
+            if finding.get("severity") in ("critical", "high"):
+                from tools.notifier import notify
+                notify(
+                    title   = f"🔴 {finding.get('severity','').upper()}: {finding.get('category','Threat')}",
+                    message = finding.get("title", "Threat detected"),
+                    threat_id = finding.get("id"),
+                )
+
+        # Update stats
+        state.app_state["stats"]["emails_scanned"] += results.get("emails_scanned", 0)
+        state.app_state["stats"]["files_scanned"]  += results.get("files_scanned", 0)
+
+        ts = datetime.datetime.now().strftime("%H:%M, %d %b")
+        state.update("last_scan", ts)
+        state.update("status", f"Clean — last scan {ts}" if not results.get("threats") else f"{len(results.get('threats', []))} threat(s) found")
+        state.log(f"Scan complete — {len(results.get('threats', []))} threats found", "ok", "orchestrator")
+
+        # Record this scan as a data point for the Analytics/trends page.
+        state.record_metric({
+            "t":       datetime.datetime.now().isoformat(),
+            "label":   ts,
+            "mode":    mode,
+            "threats": len(results.get("threats", [])),
+            "emails":  results.get("emails_scanned", 0),
+            "files":   results.get("files_scanned", 0),
+        })
+
+    except Exception as e:
+        state.log(f"Scan error: {str(e)}", "error", "orchestrator")
+        state.update("status", "Scan error — check logs")
+
+    finally:
+        state.update("scanning", False)
+        await _broadcast({"type": "scan_complete", "data": state.get_state_snapshot()})
+
+
+def _delete_file_threat(threat_id: str) -> dict:
+    """
+    PERMANENTLY delete the virus file (Tier-3, user-approved). We overwrite the
+    file with random bytes first ('secure delete') so it can't be recovered, then
+    remove it. Also cleans up any encrypted quarantine copy of the same file.
+    """
+    import os
+    threat = next((t for t in state.app_state["threats"] if t.get("id") == threat_id), None)
+    if not threat or not threat.get("file_path"):
+        return {"ok": False, "message": "No file to delete"}
+    src = Path(threat["file_path"])
+    try:
+        if src.exists():
+            size = src.stat().st_size
+            with open(src, "ba+", buffering=0) as f:   # overwrite, then unlink
+                f.seek(0); f.write(os.urandom(min(size, 5_000_000)))
+            src.unlink()
+        # also remove any encrypted quarantine copy of this file
+        q_dir = Path(__file__).parent / "data" / "quarantine"
+        for q in q_dir.glob(f"*_{src.name}.enc") if q_dir.exists() else []:
+            q.unlink()
+        state.log(f"Permanently deleted virus: {src.name}", "ok", "file-agent")
+        return {"ok": True, "message": f"Deleted {src.name}"}
+    except Exception as e:
+        state.log(f"Delete failed: {e}", "error", "file-agent")
+        return {"ok": False, "message": str(e)}
+
+
+def _quarantine_threat(threat_id: str):
+    """Move the file associated with a threat to quarantine."""
+    import shutil
+    threat = next((t for t in state.app_state["threats"] if t.get("id") == threat_id), None)
+    if not threat or not threat.get("file_path"):
+        return
+    src = Path(threat["file_path"])
+    if not src.exists():
+        return
+    q_dir = Path(__file__).parent / "data" / "quarantine"
+    q_dir.mkdir(parents=True, exist_ok=True)
+    dst = q_dir / f"{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}_{src.name}"
+    try:
+        shutil.move(str(src), str(dst))
+        # Encrypt the quarantined file at rest — a virus that's encrypted can't run,
+        # and the folder is unreadable if stolen (Proton-style zero-access).
+        from tools.vault import encrypt_file
+        enc = encrypt_file(str(dst), remove_original=True)
+        # Record where it went so it can be RESTORED later (Recover — undo a false positive).
+        threat["original_path"]   = str(src)
+        threat["quarantine_path"] = enc
+        threat["restorable"]      = True
+        state.log(f"Quarantined + encrypted: {src.name} → {Path(enc).name}", "ok", "file-agent")
+    except Exception as e:
+        state.log(f"Quarantine failed: {e}", "error", "file-agent")

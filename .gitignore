@@ -1,0 +1,21 @@
+# Secrets — never commit these
+.env
+*.pem
+*-key.pem
+
+# Personal data the agents generate at runtime — NONE of it belongs on GitHub
+# (memory.db, threats.enc, metrics, profile, opt-out letters, quarantine, SIEM, DLP).
+# The app recreates everything it needs under data/ on first run (see tools/paths.py).
+data/*
+!data/.gitkeep
+
+# Python noise
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# PyInstaller build output (the apps are built fresh by CI / locally, never committed)
+build/
+dist/
+*.manifest

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberOfficer — Security Posture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#040508; --bg1:#0a0d14; --panel:#0c1018; --border:rgba(255,255,255,.06);
+    --border2:rgba(255,255,255,.12); --text:#e8edf5; --muted:#5a6a82; --dim:#2a3548;
+    --green:#00d68f; --red:#ff4757; --amber:#ffb347; --blue:#4da6ff; --purple:#a78bfa;
+    --mono:'JetBrains Mono',monospace; --sans:'Space Grotesk',sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);padding:32px;max-width:1000px;margin:0 auto}
+  a{color:var(--blue);text-decoration:none}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px}
+  .logo{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-weight:700;letter-spacing:.05em}
+  .back{font-family:var(--mono);font-size:12px;border:1px solid var(--border2);padding:8px 14px;border-radius:6px}
+  .back:hover{border-color:var(--blue)}
+  .hero{display:flex;align-items:center;gap:28px;background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:28px;margin-bottom:24px}
+  .score{font-family:var(--mono);font-size:64px;font-weight:700;line-height:1}
+  .score-sub{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:6px}
+  .grade{font-family:var(--mono);font-size:13px;font-weight:700;padding:5px 12px;border-radius:6px;letter-spacing:.08em;display:inline-block;margin-top:10px}
+  .grade.STRONG{background:rgba(0,214,143,.14);color:var(--green)}
+  .grade.OK{background:rgba(255,179,71,.14);color:var(--amber)}
+  .grade.WEAK{background:rgba(255,71,87,.14);color:var(--red)}
+  .hero-right{flex:1}
+  .hero-title{font-size:20px;font-weight:600;margin-bottom:4px}
+  .hero-desc{color:var(--muted);font-size:13px;line-height:1.5}
+  .btn{font-family:var(--mono);font-size:11px;font-weight:600;padding:8px 14px;border-radius:6px;cursor:pointer;border:1px solid var(--border2);background:none;color:var(--text);text-transform:uppercase;letter-spacing:.05em}
+  .btn:hover{border-color:var(--blue)}
+  .cat{font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.12em;margin:22px 0 10px}
+  .checks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .check{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+  .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .dot.ok{background:var(--green);box-shadow:0 0 8px var(--green)}
+  .dot.bad{background:var(--red);box-shadow:0 0 8px var(--red)}
+  .check-name{flex:1;font-size:14px}
+  .check-state{font-family:var(--mono);font-size:11px;font-weight:600}
+  .check-state.ok{color:var(--green)}
+  .check-state.bad{color:var(--red)}
+  .fix{font-family:var(--mono);font-size:10px;font-weight:700;padding:5px 10px;border-radius:5px;cursor:pointer;border:none;background:var(--green);color:#04110b}
+  .fix:hover{filter:brightness(1.1)}
+  .ports{margin-top:22px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;font-family:var(--mono);font-size:13px}
+  @media(max-width:700px){.checks{grid-template-columns:1fr}.hero{flex-direction:column;text-align:center}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">🛡 CYBEROFFICER · SECURITY POSTURE</div>
+  <a class="back" href="/">← Back to dashboard</a>
+</div>
+
+<div class="hero">
+  <div style="text-align:center">
+    <div class="score" id="score">—</div>
+    <div class="score-sub" id="scoreSub">checking…</div>
+    <div class="grade" id="grade"></div>
+  </div>
+  <div class="hero-right">
+    <div class="hero-title">How secure is this machine?</div>
+    <div class="hero-desc">Your agents scanned <b>your own</b> defenses the way an attacker would.
+      Green = a protection is on. Red = a weakness. Fixable ones have a <b>Fix it</b> button
+      (asks for your Mac password — nothing changes without your approval).</div>
+    <div style="margin-top:14px"><button class="btn" onclick="load()">↻ Re-check now</button></div>
+  </div>
+</div>
+
+<div id="body"></div>
+
+<script>
+const API = location.origin + '/api';
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+
+async function load(){
+  let d;
+  try{ d = await (await fetch(API+'/posture')).json(); }
+  catch(e){ document.getElementById('scoreSub').textContent='server not reachable'; return; }
+  const color = d.grade==='STRONG'?'var(--green)':d.grade==='OK'?'var(--amber)':'var(--red)';
+  const sc = document.getElementById('score'); sc.textContent = d.score; sc.style.color = color;
+  document.getElementById('scoreSub').textContent = d.passed+' / '+d.total+' protections on';
+  const g = document.getElementById('grade'); g.textContent = d.grade; g.className = 'grade '+d.grade;
+
+  // group checks by category
+  const cats = {};
+  d.checks.forEach(c=>{ (cats[c.cat]=cats[c.cat]||[]).push(c); });
+  let html='';
+  for(const cat in cats){
+    html += `<div class="cat">${esc(cat)}</div><div class="checks">`;
+    cats[cat].forEach(c=>{
+      html += `<div class="check">
+        <div class="dot ${c.ok?'ok':'bad'}"></div>
+        <div class="check-name">${esc(c.name)}</div>
+        ${c.ok ? `<div class="check-state ok">PASS</div>`
+               : (c.fix ? `<button class="fix" onclick="fix('${c.fix}')">🔧 Fix it</button>`
+                        : `<div class="check-state bad">CHECK</div>`)}
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  html += `<div class="ports">🌐 Attack surface: <b>${d.listening}</b> services listening · `
+        + `<b style="color:${d.exposed_ports>0?'var(--amber)':'var(--green)'}">${d.exposed_ports}</b> exposed to the network`
+        + `<span style="float:right;color:var(--muted)">checked ${esc(d.checked_at)}</span></div>`;
+  document.getElementById('body').innerHTML = html;
+}
+
+async function fix(action){
+  if(!confirm('Apply this fix? You may be asked for your Mac password.')) return;
+  try{
+    const r = await (await fetch(API+'/fix',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({fix_action:action})})).json();
+    alert(r.ok ? '✅ Fixed!' : ('⚠ '+(r.message||'failed')));
+  }catch(e){ alert('Error applying fix'); }
+  load();
+}
+
+load();
+setInterval(load, 30000);
+</script>
+</body>
+</html>

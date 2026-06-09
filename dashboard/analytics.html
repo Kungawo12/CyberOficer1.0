@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberOfficer — Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#040508; --panel:#0c1018; --border:rgba(255,255,255,.06); --border2:rgba(255,255,255,.12);
+    --text:#e8edf5; --muted:#5a6a82; --green:#00d68f; --red:#ff4757; --amber:#ffb347; --blue:#4da6ff; --purple:#a78bfa;
+    --mono:'JetBrains Mono',monospace; --sans:'Space Grotesk',sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);padding:32px;max-width:1040px;margin:0 auto}
+  a{color:var(--blue);text-decoration:none}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+  .logo{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-weight:700;letter-spacing:.05em}
+  .back{font-family:var(--mono);font-size:12px;border:1px solid var(--border2);padding:8px 14px;border-radius:6px}
+  .back:hover{border-color:var(--blue)}
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:24px}
+  .kpi{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px}
+  .kpi-val{font-family:var(--mono);font-size:30px;font-weight:700;line-height:1}
+  .kpi-lab{font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-top:8px}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:20px}
+  .panel-title{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--muted);text-transform:uppercase;margin-bottom:16px}
+  .chart-wrap{overflow-x:auto}
+  .legend{display:flex;gap:18px;font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:10px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  .empty{font-family:var(--mono);font-size:12px;color:var(--muted);padding:20px;text-align:center}
+  @media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">🛡 CYBEROFFICER · ANALYTICS</div>
+  <a class="back" href="/">← Back to dashboard</a>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<div class="panel">
+  <div class="panel-title">Threats per scan (last 60 scans)</div>
+  <div class="chart-wrap"><div id="chart"></div></div>
+  <div class="legend">
+    <span><span class="dot" style="background:var(--green)"></span>clean scan</span>
+    <span><span class="dot" style="background:var(--red)"></span>threats found</span>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-title">Recent scans</div>
+  <div id="history"></div>
+</div>
+
+<script>
+const API = location.origin + '/api';
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+
+function kpi(val, lab, color){
+  return `<div class="kpi"><div class="kpi-val" style="color:${color||'var(--text)'}">${val}</div><div class="kpi-lab">${lab}</div></div>`;
+}
+
+// Build a bar chart in pure SVG — no library. Each scan = one bar.
+function chart(history){
+  if(!history.length) return '<div class="empty">No scans recorded yet — run a scan and refresh.</div>';
+  const W = Math.max(history.length*16, 600), H = 180, pad = 24;
+  const maxT = Math.max(1, ...history.map(h=>h.threats||0));
+  const bw = (W - pad*2) / history.length;
+  let bars = '';
+  history.forEach((h,i)=>{
+    const t = h.threats||0;
+    const bh = t>0 ? (t/maxT)*(H-pad*2) : 4;          // clean scans get a tiny baseline bar
+    const x = pad + i*bw, y = H-pad-bh;
+    const col = t>0 ? 'var(--red)' : 'var(--green)';
+    bars += `<rect x="${x+1}" y="${y}" width="${Math.max(bw-2,2)}" height="${bh}" fill="${col}" rx="2">
+              <title>${esc(h.label||'')}: ${t} threat(s)</title></rect>`;
+  });
+  // y-axis baseline
+  const axis = `<line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="var(--border2)" stroke-width="1"/>`;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${axis}${bars}</svg>`;
+}
+
+async function load(){
+  let d;
+  try{ d = await (await fetch(API+'/metrics')).json(); }catch(e){ document.getElementById('chart').innerHTML='<div class="empty">server not reachable</div>'; return; }
+
+  document.getElementById('kpis').innerHTML =
+    kpi(d.total_scans, 'Total scans', 'var(--blue)') +
+    kpi(d.threats_caught, 'Threats caught', d.threats_caught>0?'var(--red)':'var(--green)') +
+    kpi(d.threats_resolved, 'Resolved', 'var(--green)') +
+    kpi(d.emails_scanned, 'Emails scanned', 'var(--purple)') +
+    kpi(d.files_scanned, 'Files checked', 'var(--amber)');
+
+  document.getElementById('chart').innerHTML = chart(d.history||[]);
+
+  const hist = (d.history||[]).slice().reverse().slice(0,15);
+  document.getElementById('history').innerHTML = hist.length ? hist.map(h=>`
+    <div style="display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:12px">
+      <span>${esc(h.label||'')} <span style="color:var(--muted)">· ${esc(h.mode||'full')}</span></span>
+      <span style="color:${(h.threats||0)>0?'var(--red)':'var(--green)'}">${(h.threats||0)>0 ? (h.threats+' threat(s)') : '✓ clean'} · ${h.emails||0} emails</span>
+    </div>`).join('') : '<div class="empty">No scans yet.</div>';
+}
+load();
+setInterval(load, 15000);
+</script>
+</body>
+</html>
