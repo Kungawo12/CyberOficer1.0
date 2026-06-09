@@ -22,6 +22,11 @@ env:
   PYTHONUTF8: "1"
   PYTHONIOENCODING: "utf-8"
 
+# The default GITHUB_TOKEN is read-only, so creating a Release returned HTTP 403.
+# Grant write access to repository contents (Releases live under "contents").
+permissions:
+  contents: write
+
 jobs:
   # ── 1) Fast, free, offline checks — run on every push/PR ──────────────────
   test:
