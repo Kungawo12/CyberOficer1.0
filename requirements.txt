@@ -13,7 +13,7 @@ keyring>=24.3.1
 msal
 google-auth-oauthlib
 google-api-python-client
-semgrep
+semgrep; sys_platform != "win32"   # deep SAST — Linux/macOS only (semgrep has no native Windows build); code falls back to regex when absent
 prometheus-client>=0.20.0   # /metrics endpoint for local Prometheus + Grafana (optional)
 opentelemetry-sdk>=1.27.0                    # push metrics to Grafana Cloud (no Docker)
 opentelemetry-exporter-otlp-proto-http>=1.27.0
