@@ -22,6 +22,9 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
 from tools.code_tools import scan_code_path, check_dependency
+from tools.paths import force_utf8_output
+
+force_utf8_output()   # Windows cp1252 console safety for any emoji/symbols printed below.
 
 SEV_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "clean": 0}
 

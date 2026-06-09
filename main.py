@@ -82,7 +82,10 @@ def apply_autostart_preference():
         print(f"⚠️   Autostart not configured: {e}")
 
 def main():
-    # Unbuffered output so the terminal shows progress live (not a blank screen).
+    # Unbuffered output so the terminal shows progress live (not a blank screen),
+    # and UTF-8 so the ✅/🛡️/⚠️ status prints don't crash on a Windows cp1252 console.
+    from tools.paths import force_utf8_output
+    force_utf8_output()
     try:
         sys.stdout.reconfigure(line_buffering=True)
     except Exception:

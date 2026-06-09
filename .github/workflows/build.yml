@@ -16,6 +16,12 @@ on:
     branches: [ main ]
   workflow_dispatch:        # lets you run it manually from the Actions tab
 
+# Force UTF-8 everywhere so emoji / box-drawing output doesn't crash the legacy
+# cp1252 console on the Windows runner (belt-and-suspenders with force_utf8_output()).
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
 jobs:
   # ── 1) Fast, free, offline checks — run on every push/PR ──────────────────
   test:

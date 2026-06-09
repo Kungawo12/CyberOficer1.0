@@ -27,6 +27,20 @@ def is_frozen() -> bool:
     return bool(getattr(sys, "frozen", False))
 
 
+def force_utf8_output() -> None:
+    """Make stdout/stderr UTF-8 so emoji/box-drawing chars don't crash on Windows.
+
+    WHY: Windows consoles default to the legacy cp1252 codepage, which CANNOT encode
+    characters like ✅ → ─ —. Any print() of them raises UnicodeEncodeError and kills
+    the process. macOS/Linux are UTF-8 already, so this is a no-op there. Call this once
+    at the very start of every entry point (main.py, evals/run.py, precheck.py)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # Python 3.7+
+        except Exception:
+            pass
+
+
 def resource_path(rel: str = "") -> Path:
     """
     Absolute path to a BUNDLED read-only asset, e.g. resource_path('dashboard/index.html').

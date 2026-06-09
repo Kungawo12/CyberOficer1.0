@@ -13,8 +13,11 @@ import sys
 # Make the project root importable no matter where this is run from.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from evals.harness import score, format_report   # noqa: E402
-from evals import suites                          # noqa: E402
+from tools.paths import force_utf8_output         # noqa: E402
+from evals.harness import score, format_report    # noqa: E402
+from evals import suites                           # noqa: E402
+
+force_utf8_output()   # Windows console is cp1252 — make ✅ → ─ printable, not fatal.
 
 
 def main() -> int:
