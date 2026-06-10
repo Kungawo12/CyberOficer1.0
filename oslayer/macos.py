@@ -44,6 +44,23 @@ class MacAdapter(OSAdapter):
                 appsup / "Microsoft Edge",
                 appsup / "Chromium"]
 
+    def external_mounts(self) -> list:
+        # External/USB volumes mount under /Volumes; the boot disk is "/", not here.
+        vols = Path("/Volumes")
+        if not vols.exists():
+            return []
+        out = []
+        for p in vols.iterdir():
+            try:
+                # Skip the boot volume (its /Volumes entry is a symlink to "/").
+                if p.is_symlink() and p.resolve() == Path("/"):
+                    continue
+                if p.is_dir():
+                    out.append(p)
+            except Exception:
+                pass
+        return out
+
     def pending_updates(self) -> dict:
         # `softwareupdate -l` contacts Apple, so give it room. Read-only — lists only.
         out = _run(["softwareupdate", "-l"], timeout=60)

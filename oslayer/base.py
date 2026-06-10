@@ -120,6 +120,12 @@ class OSAdapter:
         never to read browsing data. Returns a list of Path. Override per-OS."""
         return []
 
+    def external_mounts(self) -> list:
+        """Currently-mounted USB / external drives (so their files can be scanned).
+        Returns a list of Path mount points. Override per-OS (/Volumes, removable drive
+        letters, /media). Excludes the boot disk."""
+        return []
+
     # ── network / DNS (Shield + VPN NextDNS) ─────────────────────────────────
     def current_ssid(self) -> str:
         """Name of the Wi-Fi network we're on (for the auto-VPN trust check)."""

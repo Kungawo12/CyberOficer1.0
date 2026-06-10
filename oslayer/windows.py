@@ -56,6 +56,15 @@ class WindowsAdapter(OSAdapter):
                 local / "Microsoft" / "Edge" / "User Data",
                 local / "Chromium" / "User Data"]
 
+    def external_mounts(self) -> list:
+        # psutil marks removable partitions with 'removable' in opts on Windows.
+        try:
+            import psutil
+            return [Path(p.mountpoint) for p in psutil.disk_partitions(all=False)
+                    if "removable" in (p.opts or "").lower()]
+        except Exception:
+            return []
+
     def pending_updates(self) -> dict:
         # Built-in Windows Update Agent API (Microsoft.Update.Session) — no extra module.
         # Queries Windows Update, so it can be slow; read-only (search, never install).

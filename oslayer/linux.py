@@ -35,6 +35,15 @@ class LinuxAdapter(OSAdapter):
         return [cfg / "google-chrome", cfg / "BraveSoftware" / "Brave-Browser",
                 cfg / "microsoft-edge", cfg / "chromium"]
 
+    def external_mounts(self) -> list:
+        roots, out = [Path("/media"), Path("/run/media"), Path("/mnt")], []
+        for r in roots:
+            if r.exists():
+                for p in r.rglob("*"):
+                    if p.is_dir() and p.is_mount():
+                        out.append(p)
+        return out
+
     def list_autostart_entries(self) -> dict:
         entries = []
         d = Path.home() / ".config" / "autostart"

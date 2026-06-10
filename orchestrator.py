@@ -395,6 +395,16 @@ FILE_TOOLS = [
         "description": "Audit installed browser extensions by their PERMISSIONS (manifest only — never your cookies/history). Flags cookie/session-theft and native-messaging exfil capability. Read-only.",
         "input_schema": {"type":"object","properties":{}}
     },
+    {
+        "name": "deep_scan_system",
+        "description": "On-demand WHOLE-COMPUTER file scan (entire home folder, all files — not just recent downloads). Same engine + VirusTotal confidence. Use when the user asks to scan the whole machine.",
+        "input_schema": {"type":"object","properties":{}}
+    },
+    {
+        "name": "scan_external_drives",
+        "description": "Scan files on currently-mounted USB / external drives. Read-only.",
+        "input_schema": {"type":"object","properties":{}}
+    },
 ]
 
 
@@ -742,9 +752,12 @@ def email_tool_runner(name: str, inputs: dict) -> dict:
 
 def file_tool_runner(name: str, inputs: dict) -> dict:
     from tools.file_tools import (scan_recent_files, check_file_virustotal, run_local_heuristics,
-                                  assess_file_security, check_persistence, check_browser_extensions)
+                                  assess_file_security, check_persistence, check_browser_extensions,
+                                  deep_scan_system, scan_external_drives)
     if name == "check_persistence":         return check_persistence()
     if name == "check_browser_extensions":  return check_browser_extensions()
+    if name == "deep_scan_system":          return deep_scan_system()
+    if name == "scan_external_drives":      return scan_external_drives()
     if name == "scan_recent_files":     return scan_recent_files(**inputs)
     if name == "check_file_virustotal": return check_file_virustotal(**inputs)
     if name == "run_local_heuristics":  return run_local_heuristics(**inputs)

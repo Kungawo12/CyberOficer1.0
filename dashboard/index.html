@@ -773,6 +773,10 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
     <span id="scanBtnIcon">▶</span>
     <span id="scanBtnText">SCAN NOW</span>
   </button>
+  <button class="scan-btn" id="deepScanBtn" onclick="deepScan()"
+          title="Scan your WHOLE computer (home folder), not just Downloads. May take a minute.">
+    <span>🔎</span> <span id="deepScanText">DEEP SCAN</span>
+  </button>
 </nav>
 
 <!-- API ERROR BANNER -->
@@ -2064,6 +2068,17 @@ async function loadDetectorAccuracy() {
       + d.false_positives + ' false alarms · ' + d.false_negatives + ' misses). '
       + 'This is the agent’s own report card, like Glasswing’s true-positive rate.';
   } catch (e) { box.textContent = ''; }
+}
+
+// Deep scan — whole home folder, on demand. Runs in the background; threats appear
+// in the feed and the activity log shows progress.
+async function deepScan() {
+  if (!confirm('Deep-scan your WHOLE home folder for malware?\nThis is more thorough than the '
+             + 'real-time Downloads watch and may take a minute.')) return;
+  const t = el('deepScanText');
+  if (t) t.textContent = 'SCANNING…';
+  try { await fetch(API + '/scan/deep', { method: 'POST' }); } catch (e) {}
+  setTimeout(() => { if (t) t.textContent = 'DEEP SCAN'; poll(); }, 2000);
 }
 
 poll();

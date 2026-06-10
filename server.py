@@ -171,6 +171,34 @@ async def trigger_scan(req: ScanRequest, background_tasks: BackgroundTasks):
     return {"status": "started", "mode": req.mode}
 
 
+@app.post("/api/scan/deep")
+async def trigger_deep_scan(background_tasks: BackgroundTasks):
+    """On-demand WHOLE-COMPUTER file scan (home folder) — runs directly (no agent/tokens),
+    surfaces any malware into the threat feed. The 'Deep scan' button calls this."""
+    if state.app_state["scanning"]:
+        return {"status": "already_scanning"}
+    background_tasks.add_task(_run_deep_scan)
+    return {"status": "started"}
+
+async def _run_deep_scan():
+    from tools.file_tools import deep_scan_system
+    from orchestrator import _normalize_report_threats
+    state.update("scanning", True)
+    state.log("🔎 Deep scan started — scanning your whole home folder…", "action", "file-agent")
+    await _broadcast({"type": "scan_started", "mode": "deep"})
+    try:
+        r = await asyncio.to_thread(deep_scan_system)
+        for t in _normalize_report_threats(r, "file-agent"):
+            state.add_threat(t)
+        state.log(f"Deep scan complete — {r.get('files_scanned', 0)} file(s) checked, "
+                  f"{r.get('threats_found', 0)} threat(s)", "ok", "file-agent")
+    except Exception as e:
+        state.log(f"Deep scan error: {e}", "error", "file-agent")
+    finally:
+        state.update("scanning", False)
+        await _broadcast({"type": "scan_complete", "data": state.get_state_snapshot()})
+
+
 class ApprovalRequest(BaseModel):
     threat_id: str
     action:    str   # approve actions: quarantine|delete|fix  ·  reject: dismiss  ·  respond

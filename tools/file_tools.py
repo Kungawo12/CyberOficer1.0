@@ -126,6 +126,39 @@ def scan_recent_files(hours_back: int = 24, folder: str = "") -> dict:
     }
 
 
+# ~100 years — effectively "no recency filter", so deep/USB scans cover ALL files,
+# not just recently-changed ones (the real-time watch already covers recent).
+_ALL_TIME_HOURS = 24 * 365 * 100
+
+def deep_scan_system() -> dict:
+    """ON-DEMAND whole-computer scan (your home folder, all of it) — not just the
+    real-time-watched Downloads/Desktop/Documents. Same engine + VirusTotal confidence,
+    no recency filter, capped for speed. The user triggers this explicitly ('Deep scan')."""
+    r = scan_recent_files(hours_back=_ALL_TIME_HOURS, folder="~")
+    r["summary"] = "🔎 Deep scan (whole home folder) — " + r.get("summary", "")
+    return r
+
+
+def scan_external_drives() -> dict:
+    """Scan files on currently-mounted USB / external drives. A USB is just files to
+    check, so it reuses the file engine on each external mount the OS adapter reports."""
+    from oslayer import current
+    mounts = current().external_mounts()
+    if not mounts:
+        return {"drives": 0, "files_scanned": 0, "threats_found": 0, "threats": [],
+                "clean": True, "summary": "No external/USB drives mounted."}
+    threats, scanned, names = [], 0, []
+    for m in mounts:
+        names.append(str(m))
+        r = scan_recent_files(hours_back=_ALL_TIME_HOURS, folder=str(m))
+        threats += r.get("threats", [])
+        scanned += r.get("files_scanned", 0)
+    return {"drives": len(mounts), "files_scanned": scanned, "threats_found": len(threats),
+            "threats": threats, "clean": len(threats) == 0,
+            "summary": f"Scanned {len(mounts)} external drive(s) ({', '.join(names)}): "
+                       f"{scanned} file(s), {len(threats)} threat(s)."}
+
+
 def assess_file_security() -> dict:
     """
     SELF-ASSESS file/disk security: is the disk encrypted (FileVault), and are there
