@@ -1069,6 +1069,8 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
           <button class="tool-btn" id="codeBtn" onclick="doCodeAudit()">▶ Audit code</button>
         </div>
         <div class="tool-result" id="codeResult"></div>
+        <div id="detectorAccuracy" class="loc-hint" style="margin-top:9px;cursor:pointer"
+             onclick="loadDetectorAccuracy()" title="Tap to re-run the detector accuracy check"></div>
       </div>
     </div>
 
@@ -2046,8 +2048,27 @@ function wsConnect() {
 }
 
 // ── INIT ─────────────────────────────────────────────────────────────────────
+// Detector accuracy — the credibility metric (Glasswing's true-positive-rate idea).
+// Offline + free, so we load it once at startup; tap the line to re-run.
+async function loadDetectorAccuracy() {
+  const box = el('detectorAccuracy');
+  if (!box) return;
+  box.textContent = '⏳ Checking detector accuracy…';
+  try {
+    const d = await (await fetch(API + '/evals')).json();
+    const ok = (d.false_positives === 0 && d.false_negatives === 0);
+    box.innerHTML = (ok ? '🎯 ' : '⚠️ ')
+      + '<b>Detector accuracy</b> — precision ' + d.precision.toFixed(2)
+      + ' · recall ' + d.recall.toFixed(2)
+      + ' (' + d.passed + '/' + d.total + ' known cases · '
+      + d.false_positives + ' false alarms · ' + d.false_negatives + ' misses). '
+      + 'This is the agent’s own report card, like Glasswing’s true-positive rate.';
+  } catch (e) { box.textContent = ''; }
+}
+
 poll();
 setInterval(poll, 8000);
+loadDetectorAccuracy();
 wsConnect();
 </script>
 </body>
