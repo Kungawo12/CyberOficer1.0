@@ -352,7 +352,9 @@ Also call assess_file_security to check the user's OWN disk encryption and wheth
 secrets are exposed in plaintext, and call check_persistence to inspect what runs at
 login/boot — malware survives reboots by installing a LaunchAgent / registry Run key /
 Startup item, so flag anything launching from a temp/hidden folder or running downloaded
-code at startup. Report any weaknesses.
+code at startup. Also call check_browser_extensions: an over-permissioned extension (cookie
+access across all sites, native-messaging) is a real infostealer / session-theft vector —
+review the flagged ones by capability, never by reading the user's browsing data. Report any weaknesses.
 Report each real threat with file name, your assigned severity, and the evidence. End with DONE."""
 
 FILE_TOOLS = [
@@ -386,6 +388,11 @@ FILE_TOOLS = [
     {
         "name": "check_persistence",
         "description": "List everything that runs at login/boot (LaunchAgents, registry Run keys, Startup) and flag likely malware persistence — items launching from temp/hidden folders or running live-downloaded code. Read-only.",
+        "input_schema": {"type":"object","properties":{}}
+    },
+    {
+        "name": "check_browser_extensions",
+        "description": "Audit installed browser extensions by their PERMISSIONS (manifest only — never your cookies/history). Flags cookie/session-theft and native-messaging exfil capability. Read-only.",
         "input_schema": {"type":"object","properties":{}}
     },
 ]
@@ -735,8 +742,9 @@ def email_tool_runner(name: str, inputs: dict) -> dict:
 
 def file_tool_runner(name: str, inputs: dict) -> dict:
     from tools.file_tools import (scan_recent_files, check_file_virustotal, run_local_heuristics,
-                                  assess_file_security, check_persistence)
-    if name == "check_persistence":     return check_persistence()
+                                  assess_file_security, check_persistence, check_browser_extensions)
+    if name == "check_persistence":         return check_persistence()
+    if name == "check_browser_extensions":  return check_browser_extensions()
     if name == "scan_recent_files":     return scan_recent_files(**inputs)
     if name == "check_file_virustotal": return check_file_virustotal(**inputs)
     if name == "run_local_heuristics":  return run_local_heuristics(**inputs)

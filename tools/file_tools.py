@@ -200,6 +200,85 @@ def check_persistence() -> dict:
             "summary": f"{len(entries)} login/boot item(s); {len(threats)} suspicious."}
 
 
+# Judge browser extensions by CAPABILITY (the manifest), never by reading cookies/history —
+# that respects the privacy boundary and is how an infostealer extension is actually spotted.
+# LESSON from the code agent (and Glasswing): cookies+<all_urls> is too common among LEGIT
+# extensions (Grammarly, password managers) to flag as a threat — that's pure noise. Only the
+# rare, genuinely dangerous capability is a CONFIRMED threat; broader perms are a TO-REVIEW list.
+_EXT_DANGEROUS = {
+    "debugger": "can inspect & control everything in the browser — virtually no legitimate "
+                "consumer extension needs this; classic spyware capability",
+}
+_EXT_REVIEW = {
+    "nativeMessaging": "can talk to a local native app (legit for password managers, but also "
+                       "an exfiltration channel)",
+    "proxy":           "can reroute your web traffic",
+}
+
+def check_browser_extensions() -> dict:
+    """AUDIT installed browser extensions by their declared permissions (manifest only —
+    NEVER your cookies, history, or browsing data). The value is the reviewable INVENTORY;
+    we only raise a real threat for the rare genuinely-dangerous capability (debugger), and
+    list broader-permission ones separately for the user to eyeball. Read-only."""
+    import json as _json
+    from oslayer import current
+    if not current().capabilities().get("browser_scan"):
+        return {"supported": False, "threats": [], "review": [], "clean": True,
+                "summary": "Browser extension scan not supported on this OS"}
+    exts, threats, review = [], [], []
+    seen = set()   # an extension installed in several profiles must be reported ONCE
+    for root in current().browser_data_roots():
+        if not root.exists():
+            continue
+        browser = root.name
+        for prof in root.iterdir():
+            extdir = prof / "Extensions"
+            if not extdir.is_dir():
+                continue
+            for ext_id in extdir.iterdir():
+                if not ext_id.is_dir():
+                    continue
+                if (browser, ext_id.name) in seen:
+                    continue
+                seen.add((browser, ext_id.name))
+                manifest = None
+                for ver in sorted(ext_id.iterdir(), reverse=True):
+                    m = ver / "manifest.json"
+                    if m.exists():
+                        manifest = m
+                        break
+                if not manifest:
+                    continue
+                try:
+                    data = _json.loads(manifest.read_text(errors="ignore"))
+                except Exception:
+                    continue
+                name = data.get("name", "") or ext_id.name
+                if isinstance(name, str) and name.startswith("__MSG_"):
+                    name = ext_id.name           # localized name — fall back to the id
+                perms = [str(p) for p in (data.get("permissions") or [])]
+                exts.append({"name": name, "id": ext_id.name, "browser": browser,
+                             "permissions": perms[:20]})
+                danger = [f"{p}: {_EXT_DANGEROUS[p]}" for p in perms if p in _EXT_DANGEROUS]
+                if danger:
+                    threats.append({
+                        "title": f"[HIGH] High-privilege browser extension: {name[:48]} ({browser})",
+                        "severity": "high",
+                        "findings": danger + [f"id: {ext_id.name}"],
+                        "recommendation": "This extension can control your whole browser. CONFIRM you "
+                                          "installed it and trust the publisher (e.g. Claude/1Password do "
+                                          "this legitimately). If you don't recognise it, remove it.",
+                    })
+                else:
+                    notable = [f"{p}: {_EXT_REVIEW[p]}" for p in perms if p in _EXT_REVIEW]
+                    if notable:
+                        review.append({"name": name, "browser": browser, "capabilities": notable})
+    return {"supported": True, "extensions_count": len(exts), "extensions": exts[:40],
+            "threats": threats, "review": review[:20], "clean": len(threats) == 0,
+            "summary": f"{len(exts)} browser extension(s); {len(threats)} high-privilege; "
+                       f"{len(review)} worth a review."}
+
+
 def check_file_virustotal(file_path: str) -> dict:
     api_key = os.getenv("VIRUSTOTAL_API_KEY","")
     if not api_key:

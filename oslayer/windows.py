@@ -46,7 +46,15 @@ class WindowsAdapter(OSAdapter):
             "dns_filter": True, "hosts_block": True, "privileged": True,
             "ssid": True, "code_sign_check": True, "disk_encryption_check": True,
             "autostart": True, "patch_check": True, "persistence_list": True,
+            "browser_scan": True,
         }
+
+    def browser_data_roots(self) -> list:
+        local = Path(os.getenv("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")))
+        return [local / "Google" / "Chrome" / "User Data",
+                local / "BraveSoftware" / "Brave-Browser" / "User Data",
+                local / "Microsoft" / "Edge" / "User Data",
+                local / "Chromium" / "User Data"]
 
     def pending_updates(self) -> dict:
         # Built-in Windows Update Agent API (Microsoft.Update.Session) — no extra module.

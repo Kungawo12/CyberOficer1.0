@@ -34,7 +34,15 @@ class MacAdapter(OSAdapter):
             "dns_filter": True, "hosts_block": True, "privileged": True,
             "ssid": True, "code_sign_check": True, "disk_encryption_check": True,
             "autostart": True, "patch_check": True, "persistence_list": True,
+            "browser_scan": True,
         }
+
+    def browser_data_roots(self) -> list:
+        appsup = Path.home() / "Library" / "Application Support"
+        return [appsup / "Google" / "Chrome",
+                appsup / "BraveSoftware" / "Brave-Browser",
+                appsup / "Microsoft Edge",
+                appsup / "Chromium"]
 
     def pending_updates(self) -> dict:
         # `softwareupdate -l` contacts Apple, so give it room. Read-only — lists only.

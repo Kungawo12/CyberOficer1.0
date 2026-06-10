@@ -27,8 +27,13 @@ class LinuxAdapter(OSAdapter):
     def capabilities(self) -> dict:
         caps = super().capabilities()
         caps.update({"ssid": True, "disk_encryption_check": True, "autostart": True,
-                     "patch_check": True, "persistence_list": True})
+                     "patch_check": True, "persistence_list": True, "browser_scan": True})
         return caps
+
+    def browser_data_roots(self) -> list:
+        cfg = Path.home() / ".config"
+        return [cfg / "google-chrome", cfg / "BraveSoftware" / "Brave-Browser",
+                cfg / "microsoft-edge", cfg / "chromium"]
 
     def list_autostart_entries(self) -> dict:
         entries = []

@@ -71,6 +71,7 @@ class OSAdapter:
             "autostart":             False,   # register run-on-login
             "patch_check":           False,   # list pending OS/software security updates
             "persistence_list":      False,   # enumerate run-at-login entries (malware persistence)
+            "browser_scan":          False,   # locate browser profile dirs (extension audit)
         }
 
     # ── file inspection (shared, OS-agnostic via magic bytes) ────────────────
@@ -112,6 +113,12 @@ class OSAdapter:
         location}], "detail": str}. Read-only listing (mechanism); the File agent decides
         which look malicious (policy). Override per-OS."""
         return {"supported": False, "entries": [], "detail": "persistence listing not supported on this OS"}
+
+    def browser_data_roots(self) -> list:
+        """Chromium-family browser data directories on this OS (Chrome/Edge/Brave), where
+        installed-extension manifests live. Used to AUDIT extensions (names + permissions),
+        never to read browsing data. Returns a list of Path. Override per-OS."""
+        return []
 
     # ── network / DNS (Shield + VPN NextDNS) ─────────────────────────────────
     def current_ssid(self) -> str:
