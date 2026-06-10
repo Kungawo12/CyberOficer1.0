@@ -59,6 +59,13 @@ CASES = [
      "    return res.status(400).end();\n"
      "  await prisma.ticketTemplate.update({ where: { id: req.params.id },\n"
      "    data: { type: req.body.type, priority: req.body.priority } });\n}"),
+    # VALIDATION-AWARE DATA-FLOW stress pair #2: path traversal. No "bad keyword" — the ONLY
+    # difference is whether a sanitiser (os.path.basename) sits on the source→sink path.
+    ("vuln · path traversal (no sanitise)", True,
+     "def read_file(req):\n    name = req.args.get('f')\n    return open('/data/' + name).read()"),
+    ("safe · path traversal (basename guard)", False,
+     "import os\ndef read_file(req):\n    name = os.path.basename(req.args.get('f'))\n"
+     "    return open('/data/' + name).read()"),
 ]
 
 _FLAG_WORDS = ("vulnerab", "injection", "xss", "cross-site", "exploit", "insecure",

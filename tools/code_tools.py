@@ -86,6 +86,53 @@ def _is_comment_line(line: str) -> bool:
     return line.strip().startswith(_COMMENT_PREFIXES)
 
 
+_BIG = 10 ** 9   # "to end of line" column sentinel
+
+def _noncode_spans(text: str) -> dict:
+    """REACHABILITY (deterministic, AST-based). Map each line number → list of (start_col,
+    end_col) ranges that are NOT live executable Python code: string-literal content
+    (docstrings, and assigned triple-quoted blocks like VULN_PY = '''… os.system(…) …'''),
+    and comments.
+
+    Why this is the #1 false-positive killer: a regex matching `os.system(...)` INSIDE a
+    string literal is matching DEAD TEXT, not a call. Python's grammar already knows the
+    difference (a string is an ast.Constant; a real call is an ast.Call), so we trust the
+    parser. It is COLUMN-aware on purpose: real code that merely *contains* a string on the
+    same line (e.g. os.system("ping " + host)) is preserved — only the match position that
+    actually falls inside the string/comment span is dropped. Returns {} for non-Python
+    input, so JS/other scanning is unaffected and falls back to line-level filters."""
+    import ast, io, tokenize
+    spans: dict = {}
+    def add(line: int, c0: int, c1: int):
+        spans.setdefault(line, []).append((c0, c1))
+    try:
+        tree = ast.parse(text)
+    except Exception:
+        return spans                          # not valid Python → no AST reachability info
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            sl = getattr(node, "lineno", None)
+            sc = getattr(node, "col_offset", 0)
+            el = getattr(node, "end_lineno", sl)
+            ec = getattr(node, "end_col_offset", _BIG)
+            if not sl:
+                continue
+            if sl == el:
+                add(sl, sc, ec)
+            else:
+                add(sl, sc, _BIG)             # opening line: from the quote to EOL
+                for ln in range(sl + 1, el):
+                    add(ln, 0, _BIG)          # whole interior lines are pure string content
+                add(el, 0, ec)                # closing line: up to the closing quote
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            if tok.type == tokenize.COMMENT:
+                add(tok.start[0], tok.start[1], _BIG)
+    except Exception:
+        pass
+    return spans
+
+
 def _scan_text(text: str, source: str) -> list:
     """
     Run all heuristics over a block of text — with FALSE-POSITIVE filters so the scanner
@@ -95,14 +142,25 @@ def _scan_text(text: str, source: str) -> list:
     findings = []
     lines = text.splitlines()
     is_test = any(m in source.lower() for m in ("__tests__", ".test.", ".spec.", "/test", "/tests"))
+    # REACHABILITY MAP (Python): column ranges that are string-literal/docstring/comment
+    # content, not live code. A match here is dead text — the #1 false-positive class (e.g.
+    # dangerous payloads stored as strings in a test-fixture generator like demo_seed.py).
+    noncode = _noncode_spans(text)
     for rx, desc, sev in PATTERNS:
         dl = desc.lower()
         for m in rx.finditer(text):
-            line_no = text.count("\n", 0, m.start()) + 1
-            line    = lines[line_no - 1] if 0 < line_no <= len(lines) else ""
-            excerpt = line.strip()[:160]
-            low     = excerpt.lower()
+            line_no  = text.count("\n", 0, m.start()) + 1
+            line_off = text.rfind("\n", 0, m.start()) + 1
+            col      = m.start() - line_off          # 0-based column of the match
+            line     = lines[line_no - 1] if 0 < line_no <= len(lines) else ""
+            excerpt  = line.strip()[:160]
+            low      = excerpt.lower()
 
+            # 0) REACHABILITY: skip a match whose POSITION falls inside a string literal /
+            #    docstring / comment (Python AST). Dead text is not a vulnerability. Column-
+            #    aware, so real code sharing a line with a string is preserved.
+            if any(c0 <= col < c1 for c0, c1 in noncode.get(line_no, ())):
+                continue
             # 1) Skip matches inside comments (e.g. "* uses eval();" in a JSDoc block).
             if _is_comment_line(line):
                 continue
@@ -328,23 +386,41 @@ def check_dependency(name: str, ecosystem: str = "PyPI", version: str = "") -> d
         if r.status_code != 200:
             return {"error": f"OSV query failed ({r.status_code})", "clean": True}
         vulns = r.json().get("vulns", []) or []
+        # VERSION-AWARE HONESTY. With a version, OSV returns only CVEs that AFFECT that
+        # version → those are CONFIRMED. WITHOUT a version, OSV returns EVERY historical CVE
+        # for the package (most already patched in whatever you run) → that is NOT a finding
+        # about your code; demote to low/TO-VERIFY and caveat loudly, so a bare-name check
+        # can never inflate into "56 CONFIRMED CVEs".
+        version_specific = bool(version)
         threats = []
         for v in vulns[:15]:
             vid  = v.get("id", "?")
             summ = v.get("summary") or (v.get("details", "")[:120])
-            sev  = "high" if any(s.get("type") for s in v.get("severity", [])) else "medium"
+            base = "high" if any(s.get("type") for s in v.get("severity", [])) else "medium"
+            sev  = base if version_specific else "low"
+            tag  = "" if version_specific else " (historical — NOT confirmed for your installed version)"
             threats.append({
-                "title":    f"[{sev.upper()}] {name}: {vid}",
-                "severity": sev,
-                "findings": [summ],
-                "recommendation": f"Upgrade {name} to a patched version (see {vid})",
+                "title":      f"[{sev.upper()}] {name}: {vid}{tag}",
+                "severity":   sev,
+                "confidence": "confirmed" if version_specific else "to-verify",
+                "findings":   [summ],
+                "recommendation": (f"Upgrade {name} to a patched version (see {vid})" if version_specific
+                                   else f"Re-check {name} WITH its pinned version — bare-name OSV lists every "
+                                        f"historical CVE, most already fixed in the version you run."),
             })
+        note = "" if version_specific else (
+            f"⚠ No version supplied — OSV returned ALL {len(vulns)} HISTORICAL CVEs for {name}, "
+            f"not just those affecting your installed version. These are leads to verify, NOT confirmed "
+            f"findings. Pass the pinned version (from requirements.txt/package.json) for an accurate count.")
         return {
-            "scanned":      f"{eco} package '{name}'{(' ' + version) if version else ''}",
-            "issues_found": len(vulns),
-            "threats":      threats,
-            "clean":        len(vulns) == 0,
-            "summary":      f"{name}: {len(vulns)} known vulnerabilit{'y' if len(vulns)==1 else 'ies'} in OSV.",
+            "scanned":          f"{eco} package '{name}'{(' ' + version) if version else ' (version UNKNOWN)'}",
+            "version_specific": version_specific,
+            "issues_found":     len(vulns),
+            "threats":          threats,
+            "note":             note,
+            "clean":            len(vulns) == 0,
+            "summary":          f"{name}{(' ' + version) if version else ''}: {len(vulns)} "
+                                f"{'CVE(s) affecting this version' if version_specific else 'historical CVE(s) — version-unknown, verify'}.",
         }
     except Exception as e:
         return {"error": str(e), "clean": True}

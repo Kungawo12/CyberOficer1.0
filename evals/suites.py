@@ -36,6 +36,13 @@ def code_sast_suite():
         ("RegExp.exec not shell",   "while ((match = itemRegex.exec(xml)) !== null) {"),
         ("Prisma.sql parameterized","const q = Prisma.sql`websearch_to_tsquery('english', ${x})`;"),
         ("FIXTURE_ test credential",'password: "FIXTURE_password_not_real_1",'),
+        # REACHABILITY guards (2026-06): dangerous code that lives INSIDE a string literal or
+        # docstring is dead text, not a call — the demo_seed.py false-positive class (11 FPs
+        # → 0). The AST column-aware reachability filter must keep these clean.
+        ("dangerous code inside a string literal",
+         'PAYLOAD = """\nos.system("rm -rf " + x)\neval(base64.b64decode(blob))\n"""'),
+        ("dangerous code in a docstring",
+         'def gen():\n    """example: os.system(cmd) and eval(data) — never run"""\n    return 1'),
     ]
     cases = []
     for name, code in vulnerable:

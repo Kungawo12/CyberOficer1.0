@@ -503,6 +503,19 @@ A. FAST FIRST PASS (patterns/structure):
    run_semgrep (deep structure-aware SAST — prefer it for a thorough local audit).
 
 B. SEMANTIC DEEP REVIEW — THIS IS YOUR EDGE (patterns alone MISS these):
+   THE 3-QUESTION SOP — answer ALL THREE for EVERY candidate before you label it. This single
+   procedure fixes both directions of error (flagging safe validated code, AND missing a real
+   bug that has no bad keyword):
+     Q1 SOURCE — does the value come from UNTRUSTED input (request body/params/query, headers,
+        uploaded file, CLI arg, env, network, deserialization)? If it's constant/trusted → SAFE.
+     Q2 SINK — does it reach a DANGEROUS sink (SQL/ORM write, shell, eval/exec, file path, HTML/
+        template output, redirect, deserialization, auth decision)? If not → SAFE.
+     Q3 GUARD — on the path FROM source TO sink, is there a validation/sanitisation/encoding/
+        allowlist/enum/type-coercion/parametrisation step? READ the code to answer — do not guess.
+        • untrusted SOURCE → SINK with NO guard  = a real vulnerability (flag it; this is the bug
+          with "no bad keyword", e.g. req.body fields straight into prisma.update()).
+        • untrusted SOURCE → guard → SINK         = SAFE (do NOT flag; the guard is the whole point,
+          e.g. an enum/allowlist check before the same prisma.update()).
    - For a path, call read_code to load the actual source; for a snippet you already have it.
    - TRACE DATA FLOW: follow untrusted input from its SOURCE (request params, CLI args, files,
      env vars, network) to where it is USED (the SINK: SQL, HTML output, shell, eval, file
@@ -540,8 +553,15 @@ C. VALIDATE before you report (kill false positives):
    ("could not confirm auth on route X — please verify"), NEVER as a confirmed medium/high finding.
    Distinguish in your report: CONFIRMED (read the proof) vs TO-VERIFY (a lead, not a vulnerability).
 
-D. DEPENDENCIES: scan_code_path returns a real "dependencies" list — call check_dependency on
-   those exact name+ecosystem+version entries for known CVEs. Don't invent package names.
+D. DEPENDENCIES — BE VERSION-AWARE: scan_code_path returns a real "dependencies" list WITH
+   pinned versions. ALWAYS call check_dependency with the name AND that version. A check WITHOUT
+   a version returns EVERY historical CVE for the package (most already patched in the version you
+   run) — those are TO-VERIFY leads, NEVER confirmed findings, and you must NOT report a raw
+   bare-name CVE count (e.g. "30 CVEs in cryptography") as if it affects this codebase. Trust the
+   tool's version_specific flag: version_specific=true → CONFIRMED; false → TO-VERIFY only.
+   REACHABILITY is already handled for you: the scanner drops matches inside string literals,
+   docstrings and comments (AST-based), so do NOT re-flag dangerous-looking code that only lives
+   inside a string constant or a test-fixture generator — it is dead text, not a call.
 
 E. PROPOSE A PATCH (Tier-3): for each VALIDATED finding, propose a targeted fix as a concrete
    code change and explain it. Be explicit that it is a PROPOSAL for the user to review and
