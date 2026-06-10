@@ -195,6 +195,7 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
 .kpi-card.green::before { background: var(--green); opacity: 1; }
 .kpi-card.amber::before { background: var(--amber); opacity: 1; }
 .kpi-card.blue::before  { background: var(--blue);  opacity: 1; }
+.kpi-card.danger::before { background: var(--red); opacity: 1; }
 .kpi-label {
   font-family: var(--mono); font-size: 9px; color: var(--muted);
   letter-spacing: .12em; text-transform: uppercase; margin-bottom: 8px;
@@ -795,10 +796,11 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
       <div class="kpi-value green" id="kpiThreats">0</div>
       <div class="kpi-sub" id="kpiThreatSub">System clean</div>
     </div>
-    <div class="kpi-card green">
+    <div class="kpi-card green" id="kpiEmailCard" onclick="testEmail()" style="cursor:pointer"
+         title="Click to test the email connection">
       <div class="kpi-label">Emails scanned</div>
       <div class="kpi-value" id="kpiEmails">0</div>
-      <div class="kpi-sub">Last 7 days</div>
+      <div class="kpi-sub" id="kpiEmailSub">Last 7 days</div>
     </div>
     <div class="kpi-card blue">
       <div class="kpi-label">Files checked</div>
@@ -1154,6 +1156,37 @@ async function poll() {
     const d = await r.json();
     render(d);
   } catch(e) { /* server not ready */ }
+  refreshEmailStatus();   // fire-and-forget; keeps the email badge honest
+}
+
+// Show whether email scanning is actually connected — so it never fails silently.
+async function refreshEmailStatus() {
+  const card = el('kpiEmailCard'), sub = el('kpiEmailSub');
+  if (!card || !sub) return;
+  try {
+    const d = await (await fetch(API + '/email/status')).json();
+    card.classList.toggle('green', d.connected);
+    card.classList.toggle('danger', !d.connected);
+    if (d.connected) {
+      sub.innerHTML = '<span style="color:var(--green)">●</span> ' + esc(d.summary) + ' · tap to test';
+    } else {
+      sub.innerHTML = '<span style="color:var(--red)">●</span> Not connected — scanning OFF';
+      card.title = d.hint || 'Email not connected';
+    }
+  } catch(e) { /* server not ready */ }
+}
+
+// Active connection test (real login). Triggered by clicking the Emails card.
+async function testEmail() {
+  const sub = el('kpiEmailSub');
+  if (sub) sub.textContent = '⏳ Testing email login…';
+  try {
+    const d = await (await fetch(API + '/email/test', {method:'POST'})).json();
+    if (sub) sub.innerHTML = (d.ok ? '<span style="color:var(--green)">✓</span> '
+                                   : '<span style="color:var(--red)">✕</span> ') + esc(d.message);
+  } catch(e) {
+    if (sub) sub.textContent = 'Could not reach the local server.';
+  }
 }
 
 function render(d) {

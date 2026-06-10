@@ -111,6 +111,99 @@ def scan_inbox(count: int = 30, folder: str = "INBOX") -> dict:
     return _scan_imap(count, folder)
 
 
+IMAP_SERVERS = {
+    "gmail.com":    ("imap.gmail.com", 993),
+    "yahoo.com":    ("imap.mail.yahoo.com", 993),
+    "outlook.com":  ("outlook.office365.com", 993),
+    "hotmail.com":  ("outlook.office365.com", 993),
+    "icloud.com":   ("imap.mail.me.com", 993),
+}
+
+
+def _imap_host_port(email_addr: str):
+    """Resolve the IMAP host/port for an address (built-in map, else IMAP_HOST)."""
+    from tools.secrets import get_secret
+    domain = email_addr.split("@")[-1].lower()
+    return IMAP_SERVERS.get(domain, (get_secret("IMAP_HOST") or "", int(os.getenv("IMAP_PORT", "993"))))
+
+
+def _mask_email(addr: str) -> str:
+    """Show just enough to recognise the account without exposing it fully."""
+    if not addr or "@" not in addr:
+        return addr or ""
+    local, _, domain = addr.partition("@")
+    head = local[:2] if len(local) > 2 else local[:1]
+    return f"{head}…@{domain}"
+
+
+def email_status() -> dict:
+    """Is email actually connected, and how? Powers the dashboard's connection
+    indicator so a missing/erased credential never fails silently again.
+    Read-only and cheap: checks OAuth sign-in + presence of IMAP credentials
+    (no live login, so it can't lock an account)."""
+    providers = []
+    try:
+        from tools.outlook_auth import is_connected as outlook_ok
+        if outlook_ok():
+            providers.append({"name": "Outlook", "method": "oauth"})
+    except Exception:
+        pass
+    try:
+        from tools.gmail_auth import is_connected as gmail_ok
+        if gmail_ok():
+            providers.append({"name": "Gmail", "method": "oauth"})
+    except Exception:
+        pass
+
+    from tools.secrets import get_secret
+    imap_email = get_secret("IMAP_EMAIL")
+    imap_pass  = get_secret("IMAP_PASSWORD")
+    if imap_email and imap_pass:
+        providers.append({"name": _mask_email(imap_email), "method": "imap"})
+
+    connected = bool(providers)
+    return {
+        "connected": connected,
+        "providers": providers,
+        "summary": ("Connected via " + ", ".join(p["name"] for p in providers)) if connected
+                   else "No email connected — scanning is OFF",
+        "hint": "" if connected else
+                "Run  python setup_gmail.py  (Gmail) or  python setup_outlook.py  (Outlook), "
+                "then restart CyberOfficer. Your app password is stored in the OS keychain.",
+    }
+
+
+def email_test() -> dict:
+    """ACTIVELY verify email works by doing a real login. Slower than email_status,
+    so call it on demand (a 'Test connection' button), never on a poll loop — a wrong
+    password hammered repeatedly can lock the account. This is what catches the case
+    your symptom describes: a credential that EXISTS but no longer WORKS (revoked/expired
+    app password), which presence-only status would wrongly show as green."""
+    st = email_status()
+    if not st["connected"]:
+        return {"ok": False, "message": st["hint"] or "No email configured."}
+    # OAuth providers: is_connected() already implies a usable, refreshed token.
+    if any(p["method"] == "oauth" for p in st["providers"]):
+        return {"ok": True, "message": st["summary"]}
+    # IMAP: attempt a real login so we know the stored app password still works.
+    from tools.secrets import get_secret
+    email_addr = get_secret("IMAP_EMAIL")
+    password   = get_secret("IMAP_PASSWORD")
+    host, port = _imap_host_port(email_addr)
+    if not host:
+        return {"ok": False, "message": f"Unknown IMAP host for {email_addr.split('@')[-1]} — set IMAP_HOST."}
+    try:
+        m = imaplib.IMAP4_SSL(host, port)
+        m.login(email_addr, password)
+        m.logout()
+        return {"ok": True, "message": f"Login OK — {st['summary']}"}
+    except imaplib.IMAP4.error as e:
+        return {"ok": False, "message": f"Login REJECTED ({str(e)[:120]}). Your app password is likely "
+                                        f"wrong, expired, or revoked — re-run  python setup_gmail.py  to re-store it."}
+    except Exception as e:
+        return {"ok": False, "message": f"Could not reach the mail server: {str(e)[:140]}"}
+
+
 def _scan_imap(count: int = 30, folder: str = "INBOX") -> dict:
     """Scan via IMAP. Credentials come from the encrypted Keychain (or .env fallback)."""
     from tools.secrets import get_secret
@@ -120,15 +213,8 @@ def _scan_imap(count: int = 30, folder: str = "INBOX") -> dict:
         return {"error": "No email configured. Run `python setup_outlook.py` or `python setup_gmail.py` (recommended), or set IMAP_EMAIL+IMAP_PASSWORD.",
                 "emails_scanned": 0, "threats": [], "clean": True}
 
-    # Auto-detect IMAP server
-    domain = email_addr.split("@")[-1].lower()
-    servers = {
-        "gmail.com":    ("imap.gmail.com", 993),
-        "yahoo.com":    ("imap.mail.yahoo.com", 993),
-        "outlook.com":  ("outlook.office365.com", 993),
-        "hotmail.com":  ("outlook.office365.com", 993),
-    }
-    host, port = servers.get(domain, (get_secret("IMAP_HOST") or "", int(os.getenv("IMAP_PORT","993"))))
+    # Auto-detect IMAP server (shared resolver — see _imap_host_port)
+    host, port = _imap_host_port(email_addr)
     if not host:
         return {"error": "Set IMAP_EMAIL + IMAP_PASSWORD + IMAP_HOST in .env"}
 

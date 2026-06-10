@@ -542,6 +542,24 @@ async def shield_status_endpoint():
     return await asyncio.to_thread(shield_status)
 
 
+@app.get("/api/email/status")
+async def email_status_endpoint():
+    """Whether email scanning is actually connected (and via what). The dashboard
+    polls this so a missing credential shows a red badge instead of silent nothing."""
+    from tools.email_tools import email_status
+    st = await asyncio.to_thread(email_status)
+    st["emails_scanned"] = state.app_state.get("stats", {}).get("emails_scanned", 0)
+    return st
+
+
+@app.post("/api/email/test")
+async def email_test_endpoint():
+    """Actively verify email login works (real connection). On-demand only — the
+    dashboard 'Test connection' button calls this; it's not polled."""
+    from tools.email_tools import email_test
+    return await asyncio.to_thread(email_test)
+
+
 @app.get("/api/os")
 async def os_info():
     """Which OS we're on and what it can do — the dashboard uses this to grey out
