@@ -45,8 +45,22 @@ class WindowsAdapter(OSAdapter):
         return {
             "dns_filter": True, "hosts_block": True, "privileged": True,
             "ssid": True, "code_sign_check": True, "disk_encryption_check": True,
-            "autostart": True,
+            "autostart": True, "patch_check": True,
         }
+
+    def pending_updates(self) -> dict:
+        # Built-in Windows Update Agent API (Microsoft.Update.Session) — no extra module.
+        # Queries Windows Update, so it can be slow; read-only (search, never install).
+        ps = ("$ErrorActionPreference='SilentlyContinue';"
+              "$s=New-Object -ComObject Microsoft.Update.Session;"
+              "$r=$s.CreateUpdateSearcher().Search(\"IsInstalled=0 and Type='Software'\");"
+              "$r.Updates | ForEach-Object { $_.Title }")
+        out = _ps(ps, timeout=90)
+        titles = [l.strip() for l in out.splitlines() if l.strip()]
+        sec = sum(1 for t in titles if "security" in t.lower())
+        return {"supported": True, "count": len(titles), "security_count": sec,
+                "updates": titles[:20],
+                "detail": (f"{len(titles)} Windows update(s) pending" if titles else "Windows up to date")}
 
     # ── network interfaces / DNS ─────────────────────────────────────────────
     def _connected_interfaces(self) -> list[str]:

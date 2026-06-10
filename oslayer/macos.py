@@ -33,8 +33,29 @@ class MacAdapter(OSAdapter):
         return {
             "dns_filter": True, "hosts_block": True, "privileged": True,
             "ssid": True, "code_sign_check": True, "disk_encryption_check": True,
-            "autostart": True,
+            "autostart": True, "patch_check": True,
         }
+
+    def pending_updates(self) -> dict:
+        # `softwareupdate -l` contacts Apple, so give it room. Read-only — lists only.
+        out = _run(["softwareupdate", "-l"], timeout=60)
+        low = out.lower()
+        if "no new software" in low or not out.strip():
+            return {"supported": True, "count": 0, "security_count": 0, "updates": [],
+                    "detail": "macOS and App Store software up to date"}
+        titles = []
+        for line in out.splitlines():
+            s = line.strip()
+            if s.lower().startswith("title:"):
+                titles.append(s.split(":", 1)[1].split(",")[0].strip())
+        if not titles:   # older softwareupdate format
+            for line in out.splitlines():
+                s = line.strip()
+                if s.startswith("* Label:"):
+                    titles.append(s.split(":", 1)[1].strip())
+        sec = sum(1 for t in titles if "security" in t.lower())
+        return {"supported": True, "count": len(titles), "security_count": sec,
+                "updates": titles[:20], "detail": f"{len(titles)} update(s) available"}
 
     # ── network services / DNS ───────────────────────────────────────────────
     def _services(self) -> list[str]:

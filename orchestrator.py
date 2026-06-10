@@ -402,12 +402,14 @@ YOUR EXPERT KNOWLEDGE (apply all of it):
   upload to unknown hosts).
 • DLP (data-loss prevention): abnormal OUTBOUND upload volume vs the machine's baseline, and
   new/off-hours external destinations — leaking data is prevention, not just detection.
-• DEFENSES: VPN boundary, firewall/stealth mode, SIP & Gatekeeper, and how each reduces the
-  attack surface.
+• DEFENSES & HYGIENE: VPN boundary, firewall/stealth mode, SIP & Gatekeeper, and PATCH STATUS —
+  outdated OS/app software is the #1 real-world break-in vector, so "is this machine fully
+  patched?" is part of your self-assessment.
 
 PRIVACY RULE (hard): you receive IP reputation SCORES and verdicts — never the CONTENT of
 traffic. WORKFLOW: check_active_connections (+ check_ip_reputation on anything suspicious);
-assess_network_security (VPN/firewall/SIP/Gatekeeper); scan_my_attack_surface (exposed ports);
+assess_network_security (VPN/firewall/SIP/Gatekeeper); check_software_updates (pending patches);
+scan_my_attack_surface (exposed ports);
 check_data_exfiltration for DLP (it "learns" normal traffic first before judging). Report each
 suspicious connection / exfiltration signal with IP, country, port, and risk. End with DONE.""" + OSI_NETWORK_KNOWLEDGE
 
@@ -437,6 +439,11 @@ NETWORK_TOOLS = [
     {
         "name": "check_data_exfiltration",
         "description": "DLP — detect data LEAVING this machine: abnormal outbound upload rate or new/off-hours external destinations. Learns normal traffic first. Local only; returns verdicts, not traffic.",
+        "input_schema": {"type":"object","properties":{}}
+    },
+    {
+        "name": "check_software_updates",
+        "description": "Are OS/app SECURITY PATCHES pending? Outdated software is the #1 break-in vector. Read-only listing (never installs). Returns count + titles.",
         "input_schema": {"type":"object","properties":{}}
     },
 ]
@@ -728,13 +735,15 @@ def file_tool_runner(name: str, inputs: dict) -> dict:
 
 def network_tool_runner(name: str, inputs: dict) -> dict:
     from tools.network_tools import (check_active_connections, check_ip_reputation,
-                                     assess_network_security, check_data_exfiltration)
+                                     assess_network_security, check_data_exfiltration,
+                                     check_software_updates)
     from tools.recon_tools import scan_my_attack_surface
     if name == "check_active_connections": return check_active_connections()
     if name == "check_ip_reputation":      return check_ip_reputation(**inputs)
     if name == "assess_network_security":  return assess_network_security()
     if name == "scan_my_attack_surface":   return scan_my_attack_surface()
     if name == "check_data_exfiltration":  return check_data_exfiltration()
+    if name == "check_software_updates":   return check_software_updates()
     return {"error": f"Unknown tool: {name}"}
 
 def code_tool_runner(name: str, inputs: dict) -> dict:

@@ -107,20 +107,29 @@ async def get_state():
 @app.get("/api/posture")
 async def posture_report():
     """Consolidated self-assessment of THIS machine — the Security Posture page data."""
-    from tools.network_tools import assess_network_security
+    from tools.network_tools import assess_network_security, check_software_updates
     from tools.file_tools import assess_file_security
     from tools.email_tools import assess_email_security
     from tools.recon_tools import scan_my_attack_surface
-    net  = await asyncio.to_thread(assess_network_security)
-    fil  = await asyncio.to_thread(assess_file_security)
-    eml  = await asyncio.to_thread(assess_email_security)
-    surf = await asyncio.to_thread(scan_my_attack_surface)
+    # Run all self-assessments CONCURRENTLY so the (slower) patch check overlaps the
+    # rest instead of adding to the page load time.
+    net, fil, eml, surf, patch = await asyncio.gather(
+        asyncio.to_thread(assess_network_security),
+        asyncio.to_thread(assess_file_security),
+        asyncio.to_thread(assess_email_security),
+        asyncio.to_thread(scan_my_attack_surface),
+        asyncio.to_thread(check_software_updates),
+    )
 
+    patch_name = "Software up to date"
+    if patch.get("supported") and patch.get("pending", 0) > 0:
+        patch_name = f"Software up to date ({patch['pending']} update(s) pending)"
     checks = [
         {"cat": "Network", "name": "VPN active",            "ok": net.get("vpn"),        "fix": ""},
         {"cat": "Network", "name": "Firewall on",           "ok": net.get("firewall"),   "fix": "enable_firewall"},
         {"cat": "System",  "name": "Gatekeeper on",         "ok": net.get("gatekeeper"), "fix": "enable_gatekeeper"},
         {"cat": "System",  "name": "System Integrity (SIP)","ok": net.get("sip"),        "fix": ""},
+        {"cat": "System",  "name": patch_name,              "ok": patch.get("pending", 0) == 0, "fix": ""},
         {"cat": "Disk",    "name": "FileVault encryption",  "ok": fil.get("filevault"),  "fix": ""},
         {"cat": "Disk",    "name": "No exposed secrets",    "ok": fil.get("secret_files", 0) == 0, "fix": ""},
         {"cat": "Email",   "name": "SPF anti-spoofing",     "ok": eml.get("spf", True),  "fix": ""},

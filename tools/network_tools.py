@@ -190,6 +190,35 @@ def assess_network_security() -> dict:
                        f"SIP {'on' if sip_on else 'OFF'}, Gatekeeper {'on' if gk_on else 'OFF'}."}
 
 
+def check_software_updates() -> dict:
+    """Are OS/app SECURITY PATCHES pending? Outdated software is the #1 real-world
+    entry point, so this is a core hygiene check. Read-only listing via the OS adapter
+    (softwareupdate / Windows Update Agent / apt|dnf) — it NEVER installs; applying an
+    update is a Tier-3 action the user does themselves."""
+    from oslayer import current
+    if not current().capabilities().get("patch_check"):
+        return {"supported": False, "pending": 0, "threats": [], "clean": True,
+                "summary": "Patch check not supported on this OS"}
+    u = current().pending_updates()
+    count = u.get("count", 0)
+    sec   = u.get("security_count", 0)
+    threats = []
+    if count > 0:
+        sev = "high" if sec > 0 else "medium"
+        threats.append({
+            "title": f"[{sev.upper()}] {count} pending software update(s)"
+                     + (f" ({sec} security)" if sec else ""),
+            "severity": sev,
+            "findings": (u.get("updates") or [u.get("detail", "")])[:8],
+            "recommendation": "Install pending updates — unpatched software is the most common way "
+                              "machines get compromised. macOS: System Settings → General → Software "
+                              "Update. Windows: Settings → Windows Update.",
+        })
+    return {"supported": True, "pending": count, "security_pending": sec,
+            "updates": u.get("updates", []), "threats": threats, "clean": count == 0,
+            "summary": u.get("detail", "")}
+
+
 def check_ip_reputation(ip: str) -> dict:
     api_key = __import__("os").getenv("ABUSEIPDB_API_KEY","")
     private = any(ip.startswith(p) for p in ["127.","192.168.","10.","172."])

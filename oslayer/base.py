@@ -69,6 +69,7 @@ class OSAdapter:
             "code_sign_check":       False,   # verify an app/exe signature
             "disk_encryption_check": False,   # FileVault / BitLocker status
             "autostart":             False,   # register run-on-login
+            "patch_check":           False,   # list pending OS/software security updates
         }
 
     # ── file inspection (shared, OS-agnostic via magic bytes) ────────────────
@@ -93,6 +94,15 @@ class OSAdapter:
     def disk_encrypted(self) -> dict:
         """Whole-disk encryption status (FileVault / BitLocker). Override per-OS."""
         return {"supported": False, "encrypted": None, "name": "", "detail": "not supported on this OS"}
+
+    def pending_updates(self) -> dict:
+        """List pending OS/software security updates — outdated software is the #1
+        real-world entry point, so 'are you patched?' is a core hygiene check.
+        Returns {"supported": bool, "count": int, "security_count": int,
+        "updates": [titles], "detail": str}. Override per-OS (softwareupdate / Windows
+        Update Agent / apt|dnf). Read-only: it LISTS, it never installs (that's Tier-3)."""
+        return {"supported": False, "count": 0, "security_count": 0, "updates": [],
+                "detail": "update check not supported on this OS"}
 
     # ── network / DNS (Shield + VPN NextDNS) ─────────────────────────────────
     def current_ssid(self) -> str:

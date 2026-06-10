@@ -26,8 +26,25 @@ class LinuxAdapter(OSAdapter):
 
     def capabilities(self) -> dict:
         caps = super().capabilities()
-        caps.update({"ssid": True, "disk_encryption_check": True, "autostart": True})
+        caps.update({"ssid": True, "disk_encryption_check": True, "autostart": True,
+                     "patch_check": True})
         return caps
+
+    def pending_updates(self) -> dict:
+        # Best-effort: apt then dnf. Read-only listing.
+        out = _run(["apt", "list", "--upgradable"], timeout=30)
+        if "Listing" in out or "/" in out:
+            lines = [l for l in out.splitlines() if "/" in l and "upgradable" in l.lower()]
+            sec = sum(1 for l in lines if "security" in l.lower())
+            return {"supported": True, "count": len(lines), "security_count": sec,
+                    "updates": [l.split("/")[0] for l in lines][:20],
+                    "detail": f"{len(lines)} apt package(s) upgradable"}
+        out = _run(["dnf", "-q", "check-update"], timeout=30)
+        pkgs = [l.split()[0] for l in out.splitlines()
+                if l and len(l.split()) >= 3 and not l[0].isspace()]
+        return {"supported": True, "count": len(pkgs), "security_count": 0,
+                "updates": pkgs[:20],
+                "detail": (f"{len(pkgs)} package(s) upgradable" if pkgs else "up to date or unknown")}
 
     def current_ssid(self) -> str:
         out = _run(["nmcli", "-t", "-f", "active,ssid", "dev", "wifi"])
