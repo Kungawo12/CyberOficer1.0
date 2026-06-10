@@ -33,7 +33,7 @@ class MacAdapter(OSAdapter):
         return {
             "dns_filter": True, "hosts_block": True, "privileged": True,
             "ssid": True, "code_sign_check": True, "disk_encryption_check": True,
-            "autostart": True, "patch_check": True,
+            "autostart": True, "patch_check": True, "persistence_list": True,
         }
 
     def pending_updates(self) -> dict:
@@ -56,6 +56,27 @@ class MacAdapter(OSAdapter):
         sec = sum(1 for t in titles if "security" in t.lower())
         return {"supported": True, "count": len(titles), "security_count": sec,
                 "updates": titles[:20], "detail": f"{len(titles)} update(s) available"}
+
+    def list_autostart_entries(self) -> dict:
+        import plistlib
+        dirs = [Path.home() / "Library" / "LaunchAgents",
+                Path("/Library/LaunchAgents"), Path("/Library/LaunchDaemons")]
+        entries = []
+        for d in dirs:
+            if not d.exists():
+                continue
+            for plist in sorted(d.glob("*.plist")):
+                try:
+                    data = plistlib.loads(plist.read_bytes())
+                except Exception:
+                    continue
+                prog = data.get("Program") or ""
+                if not prog and isinstance(data.get("ProgramArguments"), list) and data["ProgramArguments"]:
+                    prog = " ".join(str(a) for a in data["ProgramArguments"])
+                entries.append({"name": data.get("Label") or plist.stem,
+                                "command": prog, "location": str(d)})
+        return {"supported": True, "entries": entries,
+                "detail": f"{len(entries)} login/boot item(s) (LaunchAgents/Daemons)"}
 
     # ── network services / DNS ───────────────────────────────────────────────
     def _services(self) -> list[str]:

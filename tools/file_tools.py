@@ -164,6 +164,42 @@ def assess_file_security() -> dict:
             "summary": f"Disk encrypted: {'yes' if fv_on else 'NO'}; {secret_files} files with exposed secrets."}
 
 
+# Markers that make a login/boot command look like malware persistence: running from a
+# temp/user-writable folder, or executing freshly-downloaded/encoded code at startup.
+_PERSIST_SUSPICIOUS = (
+    "/tmp/", "/var/tmp/", "/private/tmp/", "/downloads/", "\\temp\\", "\\appdata\\local\\temp",
+    "%temp%", "curl ", "wget ", "base64", "-enc", "powershell -e", "python -c", "bash -c",
+    "|sh", "|bash", "invoke-expression", "iex ",
+)
+
+def check_persistence() -> dict:
+    """List everything that runs at login/boot and flag likely malware persistence —
+    items launching from temp/hidden folders or executing live-downloaded code. Read-only:
+    it never removes anything (removing a login item is a Tier-3 action the user approves)."""
+    from oslayer import current
+    if not current().capabilities().get("persistence_list"):
+        return {"supported": False, "threats": [], "clean": True,
+                "summary": "Persistence listing not supported on this OS"}
+    data    = current().list_autostart_entries()
+    entries = data.get("entries", [])
+    threats = []
+    for e in entries:
+        cmd = (e.get("command") or "").lower()
+        hit = next((p for p in _PERSIST_SUSPICIOUS if p in cmd), None)
+        if hit:
+            threats.append({
+                "title": f"[HIGH] Suspicious auto-start item: {str(e.get('name',''))[:50]}",
+                "severity": "high",
+                "findings": [f"Runs at login from {e.get('location','')}: {str(e.get('command',''))[:140]}",
+                             f"Flagged: contains '{hit.strip()}' (temp/hidden path or live code at startup)"],
+                "recommendation": "If you didn't install this, it may be malware persistence — "
+                                  "remove the login item and quarantine its target.",
+            })
+    return {"supported": True, "entries_count": len(entries), "entries": entries[:30],
+            "threats": threats, "clean": len(threats) == 0,
+            "summary": f"{len(entries)} login/boot item(s); {len(threats)} suspicious."}
+
+
 def check_file_virustotal(file_path: str) -> dict:
     api_key = os.getenv("VIRUSTOTAL_API_KEY","")
     if not api_key:

@@ -45,7 +45,7 @@ class WindowsAdapter(OSAdapter):
         return {
             "dns_filter": True, "hosts_block": True, "privileged": True,
             "ssid": True, "code_sign_check": True, "disk_encryption_check": True,
-            "autostart": True, "patch_check": True,
+            "autostart": True, "patch_check": True, "persistence_list": True,
         }
 
     def pending_updates(self) -> dict:
@@ -61,6 +61,40 @@ class WindowsAdapter(OSAdapter):
         return {"supported": True, "count": len(titles), "security_count": sec,
                 "updates": titles[:20],
                 "detail": (f"{len(titles)} Windows update(s) pending" if titles else "Windows up to date")}
+
+    def list_autostart_entries(self) -> dict:
+        entries = []
+        try:
+            import winreg
+            run_keys = [
+                (winreg.HKEY_CURRENT_USER,  r"Software\Microsoft\Windows\CurrentVersion\Run", "HKCU\\Run"),
+                (winreg.HKEY_LOCAL_MACHINE, r"Software\Microsoft\Windows\CurrentVersion\Run", "HKLM\\Run"),
+                (winreg.HKEY_CURRENT_USER,  r"Software\Microsoft\Windows\CurrentVersion\RunOnce", "HKCU\\RunOnce"),
+            ]
+            for hive, path, label in run_keys:
+                try:
+                    with winreg.OpenKey(hive, path) as k:
+                        i = 0
+                        while True:
+                            try:
+                                name, val, _ = winreg.EnumValue(k, i)
+                            except OSError:
+                                break
+                            entries.append({"name": name, "command": str(val), "location": label})
+                            i += 1
+                except FileNotFoundError:
+                    pass
+        except Exception:
+            pass
+        # Startup folder (files that launch at login)
+        startup = (Path(os.getenv("APPDATA", "")) / "Microsoft" / "Windows" /
+                   "Start Menu" / "Programs" / "Startup")
+        if startup.exists():
+            for f in startup.iterdir():
+                if f.name.lower() != "desktop.ini":
+                    entries.append({"name": f.name, "command": str(f), "location": "Startup folder"})
+        return {"supported": True, "entries": entries,
+                "detail": f"{len(entries)} login/boot item(s) (Run keys + Startup)"}
 
     # ── network interfaces / DNS ─────────────────────────────────────────────
     def _connected_interfaces(self) -> list[str]:

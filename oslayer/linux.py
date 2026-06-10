@@ -27,8 +27,27 @@ class LinuxAdapter(OSAdapter):
     def capabilities(self) -> dict:
         caps = super().capabilities()
         caps.update({"ssid": True, "disk_encryption_check": True, "autostart": True,
-                     "patch_check": True})
+                     "patch_check": True, "persistence_list": True})
         return caps
+
+    def list_autostart_entries(self) -> dict:
+        entries = []
+        d = Path.home() / ".config" / "autostart"
+        if d.exists():
+            for f in d.glob("*.desktop"):
+                cmd = ""
+                for line in f.read_text(errors="ignore").splitlines():
+                    if line.startswith("Exec="):
+                        cmd = line.split("=", 1)[1].strip()
+                        break
+                entries.append({"name": f.stem, "command": cmd, "location": "~/.config/autostart"})
+        cron = _run(["crontab", "-l"], timeout=5)
+        for line in cron.splitlines():
+            s = line.strip()
+            if s and not s.startswith("#"):
+                entries.append({"name": "cron", "command": s, "location": "crontab"})
+        return {"supported": True, "entries": entries,
+                "detail": f"{len(entries)} login/boot item(s) (.desktop + cron)"}
 
     def pending_updates(self) -> dict:
         # Best-effort: apt then dnf. Read-only listing.

@@ -70,6 +70,7 @@ class OSAdapter:
             "disk_encryption_check": False,   # FileVault / BitLocker status
             "autostart":             False,   # register run-on-login
             "patch_check":           False,   # list pending OS/software security updates
+            "persistence_list":      False,   # enumerate run-at-login entries (malware persistence)
         }
 
     # ── file inspection (shared, OS-agnostic via magic bytes) ────────────────
@@ -103,6 +104,14 @@ class OSAdapter:
         Update Agent / apt|dnf). Read-only: it LISTS, it never installs (that's Tier-3)."""
         return {"supported": False, "count": 0, "security_count": 0, "updates": [],
                 "detail": "update check not supported on this OS"}
+
+    def list_autostart_entries(self) -> dict:
+        """Enumerate everything configured to RUN AT LOGIN/BOOT — the place malware hides
+        to survive a reboot (LaunchAgents on macOS, registry Run keys + Startup on Windows,
+        .desktop/cron on Linux). Returns {"supported": bool, "entries":[{name, command,
+        location}], "detail": str}. Read-only listing (mechanism); the File agent decides
+        which look malicious (policy). Override per-OS."""
+        return {"supported": False, "entries": [], "detail": "persistence listing not supported on this OS"}
 
     # ── network / DNS (Shield + VPN NextDNS) ─────────────────────────────────
     def current_ssid(self) -> str:

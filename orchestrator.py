@@ -349,7 +349,10 @@ Work in steps, like a real investigator:
 You are not a script — you choose which tools to run on which files based on what you find.
 Privacy rule: you receive file NAMES and VERDICTS only — never file contents.
 Also call assess_file_security to check the user's OWN disk encryption and whether
-secrets are exposed in plaintext, and report any weaknesses.
+secrets are exposed in plaintext, and call check_persistence to inspect what runs at
+login/boot — malware survives reboots by installing a LaunchAgent / registry Run key /
+Startup item, so flag anything launching from a temp/hidden folder or running downloaded
+code at startup. Report any weaknesses.
 Report each real threat with file name, your assigned severity, and the evidence. End with DONE."""
 
 FILE_TOOLS = [
@@ -378,6 +381,11 @@ FILE_TOOLS = [
     {
         "name": "assess_file_security",
         "description": "SELF-ASSESS file/disk security: is the disk encrypted (FileVault) and are there secrets in plaintext in Downloads? Read-only.",
+        "input_schema": {"type":"object","properties":{}}
+    },
+    {
+        "name": "check_persistence",
+        "description": "List everything that runs at login/boot (LaunchAgents, registry Run keys, Startup) and flag likely malware persistence — items launching from temp/hidden folders or running live-downloaded code. Read-only.",
         "input_schema": {"type":"object","properties":{}}
     },
 ]
@@ -726,7 +734,9 @@ def email_tool_runner(name: str, inputs: dict) -> dict:
     return {"error": f"Unknown tool: {name}"}
 
 def file_tool_runner(name: str, inputs: dict) -> dict:
-    from tools.file_tools import scan_recent_files, check_file_virustotal, run_local_heuristics, assess_file_security
+    from tools.file_tools import (scan_recent_files, check_file_virustotal, run_local_heuristics,
+                                  assess_file_security, check_persistence)
+    if name == "check_persistence":     return check_persistence()
     if name == "scan_recent_files":     return scan_recent_files(**inputs)
     if name == "check_file_virustotal": return check_file_virustotal(**inputs)
     if name == "run_local_heuristics":  return run_local_heuristics(**inputs)
