@@ -254,6 +254,52 @@ def read_code(path: str, max_bytes: int = 24000) -> dict:
     }
 
 
+def find_definition(symbol: str, repo_path: str = ".") -> dict:
+    """Locate where a SYMBOL is defined or used across the repo — a function, middleware,
+    validator, schema, allowlist const, etc. This is the "READ THE GUARD even if it lives in
+    another file" tool: it lets the agent FETCH the actual validation/sanitiser before claiming
+    one is missing, without loading the whole repo. Returns up to 20 hits (file:line + snippet).
+    Read-only. Prefers ripgrep; falls back to a bounded Python walk."""
+    root = Path(repo_path).expanduser()
+    if not root.exists():
+        return {"symbol": symbol, "hits": [], "error": f"path not found: {repo_path}"}
+    sym = re.escape(symbol)
+    # Definition / assignment / usage patterns across common languages.
+    def_rx = re.compile(rf"(def|function|class|const|let|var|async)\s+{sym}\b|{sym}\s*[:=]\s*", re.I)
+    hits, exe = [], shutil.which("rg")
+    try:
+        if exe:
+            r = subprocess.run([exe, "-n", "--no-heading", "-m", "30", "-S", symbol, str(root)],
+                               capture_output=True, text=True, timeout=20)
+            for line in r.stdout.splitlines():
+                parts = line.split(":", 2)
+                if len(parts) == 3 and def_rx.search(parts[2]):
+                    hits.append({"file": Path(parts[0]).name, "line": parts[1],
+                                 "snippet": parts[2].strip()[:160]})
+        else:
+            for f in list(root.rglob("*"))[:3000]:
+                if not (f.is_file() and f.suffix.lower() in CODE_EXT):
+                    continue
+                if ".git" in f.parts or "node_modules" in f.parts:
+                    continue
+                try:
+                    for i, ln in enumerate(f.read_text(errors="ignore").splitlines(), 1):
+                        if symbol in ln and def_rx.search(ln):
+                            hits.append({"file": f.name, "line": str(i), "snippet": ln.strip()[:160]})
+                            if len(hits) >= 30:
+                                break
+                except Exception:
+                    pass
+                if len(hits) >= 30:
+                    break
+    except Exception as e:
+        return {"symbol": symbol, "hits": hits[:20], "error": str(e)}
+    return {"symbol": symbol, "hits": hits[:20],
+            "summary": (f"{len(hits)} definition/assignment site(s) for '{symbol}'." if hits
+                        else f"'{symbol}' not found — the guard may be named differently, or may genuinely "
+                             f"not exist (a real finding). Do not assume; report TO-VERIFY if unsure.")}
+
+
 def _discover_dependencies(folder: Path) -> list:
     """Read requirements.txt / package.json so the agent checks REAL deps, not guesses."""
     deps = []

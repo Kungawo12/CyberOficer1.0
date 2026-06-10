@@ -597,7 +597,45 @@ CODE_TOOLS = [
     {"name": "audit_git_repo",
      "description": "Shallow-clone a public https git repo (read-only) and audit it. Never executes it.",
      "input_schema": {"type":"object","properties":{"url": {"type":"string"}}, "required":["url"]}},
+    {"name": "find_definition",
+     "description": "Locate where a symbol (function/middleware/validator/allowlist) is defined or used across the repo — so you can FETCH the actual guard/sanitizer even if it lives in another file, instead of assuming it's missing. Returns file:line + snippet.",
+     "input_schema": {"type":"object","properties":{
+        "symbol": {"type":"string"}, "repo_path": {"type":"string","default":"."}}, "required":["symbol"]}},
 ]
+
+# ── ADVERSARIAL VERIFIER (a SEPARATE second pass — the "kill your own beliefs" habit) ──
+# Why a separate agent: the detector "validates" in the SAME reasoning pass that found the
+# issue, so it rubber-stamps its own mistakes. A fresh, skeptical reviewer whose ONLY job is to
+# REFUTE breaks that. The recall-protective asymmetry: DROP only on positive proof of safety;
+# when unsure, DEMOTE to TO-VERIFY — a missed real bug is worse than a demoted one.
+VERIFIER_SYSTEM = """You are an ADVERSARIAL security VERIFIER — an independent second reviewer
+whose ONLY job is to REFUTE a first analyst's vulnerability findings. Assume the first analyst
+was sloppy and may have cried wolf. You exist to cut FALSE POSITIVES without hiding REAL bugs.
+
+For EACH finding, investigate FROM THE CODE — use read_code and find_definition to fetch the
+actual sink, its callers, and any validation/guard (which may live in ANOTHER file). Then answer
+with evidence you can QUOTE:
+  Q1 SOURCE  — is the input truly UNTRUSTED here, or is it constant / internal / already-validated?
+  Q2 REACHABLE — does it reach the sink on a real path (NOT dead code, a string literal, or a
+                 test-fixture generator that only WRITES the dangerous text as data)?
+  Q3 GUARD   — is there a validation / sanitisation / allowlist / enum / parametrisation step on
+               the path from source to sink? Use find_definition to fetch it before deciding.
+
+Assign each finding ONE verdict:
+  • REFUTED   — you found a guard, or proof the code is safe / unreachable / dead. QUOTE it. → DROPPED.
+  • CONFIRMED — untrusted input reaches the sink with NO guard, and you can name the concrete
+                exploit. → kept as CONFIRMED.
+  • UNCERTAIN — you could not find a guard but also cannot prove exploitability. → DEMOTED to TO-VERIFY.
+
+CRITICAL RECALL RULE: REFUTE only with POSITIVE evidence of safety. If you are merely unsure or
+didn't look hard enough, output UNCERTAIN (demote) — NEVER drop a finding for lack of effort.
+
+OUTPUT the corrected verdict:
+  CONFIRMED — only findings that survived (severity · the source→sink data-flow · the exploit · a patch).
+  TO-VERIFY — the UNCERTAIN ones, phrased as questions.
+  DROPPED   — the REFUTED ones, each with the one-line evidence that cleared it (so the user sees
+              the noise you removed and trusts the result).
+Lead with a one-line bottom line ("kept N confirmed, M to-verify, dropped K false alarms"). End with DONE."""
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -799,13 +837,14 @@ def network_tool_runner(name: str, inputs: dict) -> dict:
 
 def code_tool_runner(name: str, inputs: dict) -> dict:
     from tools.code_tools import (scan_code_snippet, scan_code_path, check_dependency,
-                                  audit_git_repo, run_semgrep, read_code)
+                                  audit_git_repo, run_semgrep, read_code, find_definition)
     if name == "scan_code_snippet": return scan_code_snippet(**inputs)
     if name == "scan_code_path":    return scan_code_path(**inputs)
     if name == "read_code":         return read_code(**inputs)
     if name == "run_semgrep":       return run_semgrep(**inputs)
     if name == "check_dependency":  return check_dependency(**inputs)
     if name == "audit_git_repo":    return audit_git_repo(**inputs)
+    if name == "find_definition":   return find_definition(**inputs)
     return {"error": f"Unknown tool: {name}"}
 
 def web_tool_runner(name: str, inputs: dict) -> dict:
@@ -1184,6 +1223,32 @@ def _merge_reports(result: dict, fallback) -> dict:
     }
 
 
+def _needs_verification(summary: str) -> bool:
+    """Only spend a verifier call when the first pass actually CLAIMED something (a finding or a
+    lead). A clean 'no vulnerabilities found' verdict needs no refutation."""
+    low = (summary or "").lower()
+    return any(w in low for w in ("confirmed", "[high]", "[critical]", "[medium]",
+                                  "to-verify", "to verify"))
+
+def _verifier_task(tt: str, value: str, first_summary: str) -> str:
+    if tt == "snippet":
+        code_hint = f"THE CODE THAT WAS AUDITED:\n```\n{value[:8000]}\n```"
+    elif tt == "path":
+        code_hint = (f"The audited code is at local path '{value}'. Use read_code on it and "
+                     f"find_definition on any guard/validator/middleware BEFORE deciding.")
+    elif tt == "repo":
+        code_hint = (f"The audited target was the repo '{value}'. Judge each finding on its stated "
+                     f"evidence; anything you cannot positively confirm → TO-VERIFY (do not invent).")
+    else:  # dependency
+        code_hint = (f"The audited target was package '{value}'. A dependency CVE is CONFIRMED only "
+                     f"when it is version-specific; a bare-name historical CVE is TO-VERIFY.")
+    return (f"A first analyst produced the findings below. REFUTE or confirm EACH, then output the "
+            f"corrected report.\n\n{code_hint}\n\nFIRST ANALYST'S FINDINGS:\n{first_summary[:6000]}\n\n"
+            f"Apply the verdict rules: REFUTED→drop (with quoted evidence), CONFIRMED→keep, "
+            f"UNCERTAIN→demote to TO-VERIFY. Refute ONLY with positive proof of safety; when unsure, "
+            f"demote — never silently drop a real bug.")
+
+
 async def run_code_audit(target_type: str, value: str, ecosystem: str = "PyPI") -> dict:
     """Audit code via a REAL agent loop — the model chooses which tools to run."""
     tt = (target_type or "").lower()
@@ -1196,10 +1261,34 @@ async def run_code_audit(target_type: str, value: str, ecosystem: str = "PyPI") 
     state.log(f"Code audit started — {tt}: {str(value)[:60]}", "action", "code-agent")
     result  = await run_specialist("code-agent", CODE_SYSTEM, task, CODE_TOOLS, code_tool_runner,
                                    model=CODE_MODEL)
+
+    # ADVERSARIAL VERIFICATION PASS — a SEPARATE, skeptical reviewer (fresh context) re-checks the
+    # findings: it DROPS refuted ones and DEMOTES uncertain ones to TO-VERIFY. This breaks the
+    # single-pass self-rubber-stamping that lets surface-level false positives through. Only runs
+    # when the first pass actually claimed a finding/lead (no wasted call on a clean verdict).
+    # NOTE: the adversarial verifier is currently OFF by default (set CODE_VERIFIER=1 to enable).
+    # In testing it over-demoted clearly-visible vulns in self-contained snippets to TO-VERIFY,
+    # dropping recall 1.0 → 0.4. It needs the "self-contained snippet → keep CONFIRMED (there is no
+    # elsewhere for the guard)" tuning before it's safe to enable. Deterministic fixes stay live.
+    verified = False
+    first = result.get("summary", "")
+    if first and _needs_verification(first) and os.getenv("CODE_VERIFIER", "").lower() in ("1", "true", "on"):
+        try:
+            state.log("Verifying findings (adversarial second pass)…", "action", "code-agent")
+            vr = await run_specialist("code-verifier", VERIFIER_SYSTEM, _verifier_task(tt, value, first),
+                                      CODE_TOOLS, code_tool_runner, model=CODE_MODEL)
+            if vr.get("summary"):
+                result["summary"] = vr["summary"]
+                verified = True
+        except Exception as e:
+            state.log(f"verification pass skipped: {e}", "warn", "code-agent")
+
     report  = _merge_reports(result, lambda: _run_code_tool(tt, value, ecosystem))
     threats = _normalize_report_threats(report, "code-agent")
-    state.log(f"Code audit complete — {report.get('issues_found', 0)} issue(s)", "ok", "code-agent")
-    return {"report": report, "summary": result.get("summary", ""), "threats": threats, "agent": "code-agent"}
+    state.log(f"Code audit complete — {report.get('issues_found', 0)} issue(s)"
+              + (" · verified" if verified else ""), "ok", "code-agent")
+    return {"report": report, "summary": result.get("summary", ""), "threats": threats,
+            "verified": verified, "agent": "code-agent"}
 
 
 async def run_website_scan(url: str) -> dict:
