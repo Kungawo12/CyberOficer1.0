@@ -29,6 +29,11 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 # Current Sonnet. The old "claude-sonnet-4-20250514" is EOL 2026-06-15.
 MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-4-6")
 
+# The Code agent can opt into a stronger model for deep audits (this is the tier
+# Anthropic's own "Claude Security" runs on — Opus 4.8). Defaults to the shared MODEL,
+# so cost is unchanged unless the user sets CODE_MODEL=claude-opus-4-8 in .env.
+CODE_MODEL = os.getenv("CODE_MODEL", MODEL)
+
 # Memory tools every agent gets automatically (injected in run_specialist).
 MEMORY_TOOLS = [
     {"name": "recall",
@@ -147,6 +152,7 @@ async def run_specialist(
     tools_schema:  list,
     tool_runner,             # callable(name, inputs) -> dict
     vision_tools:  list = None,   # OSI layer tools — ONLY the agents whose job needs them
+    model:         str = None,    # per-agent model override (else the shared MODEL)
 ) -> dict:
     """
     Run a single specialist agent to completion.
@@ -156,6 +162,7 @@ async def run_specialist(
     if not ANTHROPIC_API_KEY:
         return {"agent": agent_name, "threats": [], "summary": "API key not set — skipping"}
 
+    model    = model or MODEL
     client   = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
     messages = [{"role": "user", "content": task}]
     findings = []
@@ -178,7 +185,7 @@ async def run_specialist(
             # so the whole static prefix is reused. (No-op if under the cache minimum.)
             response = await asyncio.to_thread(
                 lambda: client.messages.create(
-                    model      = MODEL,
+                    model      = model,
                     max_tokens = 2048,
                     system     = [{"type": "text",
                                    # Each agent's OWN deep-expert prompt + the universal CORE
@@ -449,7 +456,15 @@ insecure deserialization, SSRF, path traversal, hardcoded secrets/keys, weak cry
 (MD5/SHA1/DES/ECB), unsafe eval/exec, and dependency CVEs. You reason like a RESEARCHER, not a
 regex scanner: you DECIDE how to investigate.
 
-ALWAYS do BOTH layers of analysis:
+0. THREAT-MODEL FIRST (decide WHERE to look before you look). Like a real pentester, don't scan
+   blindly — first map the attack surface and PRIORITISE. In one or two sentences, identify the
+   highest-value targets in this code: the ENTRY POINTS that take untrusted input (HTTP routes,
+   request bodies/params, file uploads, CLI args, deserialization), the SENSITIVE SINKS (DB/ORM,
+   shell, file paths, auth/access decisions, template/HTML output), and which untrusted→sink paths
+   are most likely to be exploitable. Spend your effort THERE first. State your threat model briefly
+   at the top of your report so the user sees what you targeted and why.
+
+THEN do BOTH layers of analysis:
 
 A. FAST FIRST PASS (patterns/structure):
    scan_code_snippet · scan_code_path (fast pattern scan + a real dependency list) ·
@@ -476,6 +491,12 @@ C. VALIDATE before you report (kill false positives):
    or constant input, and pure functions with no untrusted input. Only flag when untrusted data
    actually reaches a dangerous sink UNSANITIZED. If the code is safe, say "no vulnerabilities found"
    plainly.
+   ALLOWLIST / ENUM VALIDATION IS A REAL GUARD — when input is checked against a fixed set before
+   use — `if (!ALLOWED.includes(x)) return 400`, `x in {"a","b"}`, an enum/membership check, a
+   regex whitelist, a schema validator (zod/pydantic/joi) — the value reaching the sink AFTER that
+   check is SANITISED. Do NOT report mass-assignment, injection, or "unvalidated input" when such a
+   check gates the sink. Passing already-validated fields into an ORM update/create (Prisma/SQLAlchemy)
+   is NOT a vulnerability. Only flag the ORM/sink path when NO such check exists upstream.
    ARCHITECTURAL / WHOLE-APP CLAIMS NEED WHOLE-APP EVIDENCE. Before reporting that auth is
    missing, an upload is unvalidated, rate-limiting is absent, or access control is bypassable,
    you MUST locate and read the ACTUAL guard — the middleware, route registration, validation
@@ -494,8 +515,14 @@ E. PROPOSE A PATCH (Tier-3): for each VALIDATED finding, propose a targeted fix 
    code change and explain it. Be explicit that it is a PROPOSAL for the user to review and
    apply — you NEVER apply it yourself, never execute code, never write exploits.
 
-Group issues by severity; for each give the data-flow/why, a confidence, and the proposed
-patch. End with DONE."""
+STRUCTURE YOUR VERDICT IN TWO CLEARLY-LABELLED SECTIONS (this is how a trustworthy report reads):
+  • CONFIRMED — findings where you READ the proof: traced untrusted data to a sink with no guard,
+    or read the missing/broken guard itself. For each: severity, the data-flow/why, and the patch.
+  • TO-VERIFY — leads you could NOT confirm (couldn't find the guard, needs more context). Low
+    confidence, phrased as a question to check — explicitly NOT asserted as vulnerabilities.
+Lead with a one-line bottom line (e.g. "1 confirmed medium, 3 to-verify, rest clean"). If there
+are zero confirmed findings, say so plainly — do not pad the CONFIRMED section with maybes. A
+precise report the user trusts beats a noisy one they ignore. End with DONE."""
 
 CODE_TOOLS = [
     {"name": "scan_code_snippet",
@@ -1107,7 +1134,8 @@ async def run_code_audit(target_type: str, value: str, ecosystem: str = "PyPI") 
     else:                  return {"error": f"Unknown target_type: {target_type}", "threats": [], "report": {}}
 
     state.log(f"Code audit started — {tt}: {str(value)[:60]}", "action", "code-agent")
-    result  = await run_specialist("code-agent", CODE_SYSTEM, task, CODE_TOOLS, code_tool_runner)
+    result  = await run_specialist("code-agent", CODE_SYSTEM, task, CODE_TOOLS, code_tool_runner,
+                                   model=CODE_MODEL)
     report  = _merge_reports(result, lambda: _run_code_tool(tt, value, ecosystem))
     threats = _normalize_report_threats(report, "code-agent")
     state.log(f"Code audit complete — {report.get('issues_found', 0)} issue(s)", "ok", "code-agent")

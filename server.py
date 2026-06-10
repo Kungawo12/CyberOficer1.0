@@ -560,6 +560,36 @@ async def email_test_endpoint():
     return await asyncio.to_thread(email_test)
 
 
+@app.get("/api/evals")
+async def evals_report():
+    """Detector accuracy on a fixed golden set — the credibility metric (borrowed from
+    how Glasswing reports its true-positive rate). Runs the OFFLINE suites only: pure
+    pattern/DNS detectors, no Claude calls, so it's instant and free to refresh."""
+    def _run():
+        from evals.harness import score
+        from evals import suites
+        agg = {"tp": 0, "fp": 0, "fn": 0, "tn": 0, "passed": 0, "total": 0}
+        suite_rows = []
+        for fn in suites.ALL_SUITES:
+            name, cases = fn()
+            r = score(cases)
+            for k in agg:
+                agg[k] += r[k]
+            suite_rows.append({"name": name, "passed": r["passed"], "total": r["total"]})
+        denom_p = agg["tp"] + agg["fp"]
+        denom_r = agg["tp"] + agg["fn"]
+        return {
+            "precision":       round(agg["tp"] / denom_p, 3) if denom_p else 1.0,
+            "recall":          round(agg["tp"] / denom_r, 3) if denom_r else 1.0,
+            "passed":          agg["passed"],
+            "total":           agg["total"],
+            "false_positives": agg["fp"],
+            "false_negatives": agg["fn"],
+            "suites":          suite_rows,
+        }
+    return await asyncio.to_thread(_run)
+
+
 @app.get("/api/os")
 async def os_info():
     """Which OS we're on and what it can do — the dashboard uses this to grey out
