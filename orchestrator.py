@@ -542,6 +542,13 @@ C. VALIDATE before you report (kill false positives):
    check is SANITISED. Do NOT report mass-assignment, injection, or "unvalidated input" when such a
    check gates the sink. Passing already-validated fields into an ORM update/create (Prisma/SQLAlchemy)
    is NOT a vulnerability. Only flag the ORM/sink path when NO such check exists upstream.
+   KNOW EACH SINK'S SANITISER and credit it (a guard need not be a generic "validate"):
+     · Path traversal — `os.path.basename()`, werkzeug `secure_filename()`, or resolving the path and
+       verifying it stays under an allowed base dir all STRIP traversal. If one sits before the file
+       open, it is SAFE — do NOT flag it.
+     · SQL — bound/parameterised placeholders. · XSS — contextual escaping/encoding or a templating
+       engine's auto-escape. · Command — an arg LIST (no shell) or shlex.quote. · SSRF — a host allowlist.
+   A finding is only real when the sink's MATCHING sanitiser is absent on the path.
    ARCHITECTURAL / WHOLE-APP CLAIMS NEED WHOLE-APP EVIDENCE. Before reporting that auth is
    missing, an upload is unvalidated, rate-limiting is absent, or access control is bypassable,
    you MUST locate and read the ACTUAL guard — the middleware, route registration, validation
@@ -618,8 +625,11 @@ with evidence you can QUOTE:
   Q1 SOURCE  — is the input truly UNTRUSTED here, or is it constant / internal / already-validated?
   Q2 REACHABLE — does it reach the sink on a real path (NOT dead code, a string literal, or a
                  test-fixture generator that only WRITES the dangerous text as data)?
-  Q3 GUARD   — is there a validation / sanitisation / allowlist / enum / parametrisation step on
-               the path from source to sink? Use find_definition to fetch it before deciding.
+  Q3 GUARD   — is there the sink's MATCHING sanitiser on the path from source to sink? Credit the
+               specific guard, e.g. path traversal → os.path.basename()/secure_filename()/base-dir
+               containment; SQL → bound params; XSS → escaping/auto-escape; command → arg-list/shlex;
+               SSRF → host allowlist; mass-assignment → enum/allowlist check. Use find_definition to
+               fetch it before deciding. If the matching sanitiser is present → REFUTED (safe).
 
 Assign each finding ONE verdict:
   • REFUTED   — you found a guard, or proof the code is safe / unreachable / dead. QUOTE it. → DROPPED.
@@ -627,8 +637,19 @@ Assign each finding ONE verdict:
                 exploit. → kept as CONFIRMED.
   • UNCERTAIN — you could not find a guard but also cannot prove exploitability. → DEMOTED to TO-VERIFY.
 
+SELF-CONTAINED CODE RULE (this is the most important calibration — read it twice):
+  If the audited code is a SELF-CONTAINED snippet or a single COMPLETE function (not a pointer to a
+  larger repo), then the code you were shown IS the entire relevant context — there is NO "elsewhere"
+  for a guard to hide. If you can SEE untrusted input reach a sink and there is NO validation/
+  sanitiser/allowlist/parametrisation IN THAT CODE, the verdict is CONFIRMED — do NOT downgrade it to
+  UNCERTAIN on the theory that "a guard might exist in some other file". A visible, unguarded
+  source→sink in self-contained code is a real bug. Reserve UNCERTAIN/TO-VERIFY ONLY for findings whose
+  safety depends on code in OTHER files that you genuinely could not fetch with read_code/find_definition.
+
 CRITICAL RECALL RULE: REFUTE only with POSITIVE evidence of safety. If you are merely unsure or
-didn't look hard enough, output UNCERTAIN (demote) — NEVER drop a finding for lack of effort.
+didn't look hard enough, output UNCERTAIN (demote) — NEVER drop a finding for lack of effort. And per
+the self-contained rule above, do NOT demote a clearly-visible unguarded vuln just because the snippet
+is short — short + complete still means you can see everything.
 
 OUTPUT the corrected verdict:
   CONFIRMED — only findings that survived (severity · the source→sink data-flow · the exploit · a patch).
