@@ -24,9 +24,32 @@ try:
 except Exception:
     pass
 
-# Times of day (24-hour) for the twice-daily scan. Default: 9am (morning) + 6pm (evening).
-SCAN_TIMES        = [int(h) for h in os.getenv("SCAN_TIMES", "9,18").split(",") if h.strip().isdigit()]
+# Times of day (24-hour) for the scheduled scan. Default: ONCE daily at 9am (cost-conscious —
+# each full sweep costs API tokens). Set SCAN_TIMES=9,18 for twice daily if you want more coverage.
+SCAN_TIMES        = [int(h) for h in os.getenv("SCAN_TIMES", "9").split(",") if h.strip().isdigit()]
 FOOTPRINT_EVERY_S = 30 * 24 * 3600   # monthly
+# Don't re-run the (token-costing) full startup sweep if one ran within this many hours — so a
+# restart (esp. during development) doesn't trigger a fresh sweep every time. Override with env.
+STARTUP_SWEEP_GAP_H = float(os.getenv("STARTUP_SWEEP_GAP_HOURS", "6"))
+
+
+def _last_sweep_path():
+    from tools.paths import data_path
+    return data_path("last_sweep.txt")
+
+def _hours_since_last_sweep() -> float:
+    try:
+        import time as _t
+        return (_t.time() - float(_last_sweep_path().read_text().strip())) / 3600.0
+    except Exception:
+        return 1e9   # never swept
+
+def _mark_sweep():
+    try:
+        import time as _t
+        _last_sweep_path().write_text(str(_t.time()))
+    except Exception:
+        pass
 
 
 def start_scheduler(base_url: str):
@@ -158,11 +181,19 @@ def _loop(base_url: str):
         except Exception as e:
             state.log(f"Shield auto-enable error: {e}", "warn", "shield")
 
-    # Startup sweep so the user sees it working immediately (in addition to the
-    # twice-daily scheduled scans below).
-    state.log("Running startup security sweep…", "action", "scheduler")
-    _trigger(base_url, "full")
-    _code_watch(base_url)          # static-audit your code folder (never runs it)
+    # Startup sweep — but ONLY if one hasn't run recently, so frequent restarts don't each
+    # burn a full sweep's worth of API tokens. The deterministic file-watcher is already live
+    # regardless; this gate only throttles the (paid) LLM sweep.
+    age = _hours_since_last_sweep()
+    if age >= STARTUP_SWEEP_GAP_H:
+        state.log("Running startup security sweep…", "action", "scheduler")
+        _trigger(base_url, "full")
+        _code_watch(base_url)          # static-audit your code folder (never runs it)
+        _mark_sweep()
+    else:
+        state.log(f"Startup sweep skipped — last full sweep {age:.1f}h ago "
+                  f"(saving tokens; next scheduled at {SCAN_TIMES[0]:02d}:00). "
+                  f"Override with STARTUP_SWEEP_GAP_HOURS or press Scan Now.", "info", "scheduler")
 
     # Footprint check shortly after the first sweep, then monthly.
     time.sleep(20)
@@ -180,6 +211,7 @@ def _loop(base_url: str):
             state.log(f"Scheduled {now.hour:02d}:00 scan starting", "action", "scheduler")
             _trigger(base_url, "full")
             _code_watch(base_url)
+            _mark_sweep()
             last_slot = slot
         if time.time() - last_footprint >= FOOTPRINT_EVERY_S:
             state.log("Monthly digital-footprint check starting", "action", "scheduler")

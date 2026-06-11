@@ -34,6 +34,10 @@ MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-4-6")
 # so cost is unchanged unless the user sets CODE_MODEL=claude-opus-4-8 in .env.
 CODE_MODEL = os.getenv("CODE_MODEL", MODEL)
 
+# Per-call output ceiling. Output tokens cost ~5× input, so a tight cap matters. Agents give
+# concise verdicts; 1536 is ample. Lower it further (e.g. 1024) for even cheaper runs.
+MAX_OUTPUT_TOKENS = int(os.getenv("MAX_OUTPUT_TOKENS", "1536"))
+
 # Memory tools every agent gets automatically (injected in run_specialist).
 MEMORY_TOOLS = [
     {"name": "recall",
@@ -190,7 +194,7 @@ async def run_specialist(
             response = await asyncio.to_thread(
                 lambda: _with_retries(lambda: client.messages.create(
                     model      = model,
-                    max_tokens = 2048,
+                    max_tokens = MAX_OUTPUT_TOKENS,
                     system     = [{"type": "text",
                                    # Each agent's OWN deep-expert prompt + the universal CORE
                                    # (behaviour/safety only): memory, researcher mindset,
@@ -315,7 +319,7 @@ EMAIL_TOOLS = [
         "name": "scan_inbox",
         "description": "Fetch and locally analyse the last N emails. Returns ONLY threat summaries — no raw email content.",
         "input_schema": {"type":"object","properties":{
-            "count": {"type":"integer","default":30,"description":"Number of emails to scan"},
+            "count": {"type":"integer","default":15,"description":"Number of recent emails to scan"},
             "folder": {"type":"string","default":"INBOX"}
         }}
     },
@@ -1035,11 +1039,21 @@ async def run_scan(mode: str = "full") -> dict:
         except Exception as e:
             state.log(f"OSI assessment skipped: {e}", "warn", "orchestrator")
         try:
-            synth = await asyncio.to_thread(correlate_findings, agent_results, osi_report, all_threats)
-            state.app_state["synthesis"] = _validate_synthesis(synth)   # guarantee well-typed output
-            state.log(f"Reasoning Lead: correlated {len(agent_results)} agents + OSI "
-                      f"({len(all_threats)} threat(s), worst {synth.get('severity','clean')})",
-                      "ok", "reasoning-lead")
+            # COST: the Reasoning Lead is an extra LLM call. Only run it when there are ≥2
+            # findings to actually CORRELATE — there's nothing to connect in a clean sweep, so
+            # paying for a "0 threats" synthesis every sweep is pure waste.
+            if len(all_threats) >= 2:
+                synth = await asyncio.to_thread(correlate_findings, agent_results, osi_report, all_threats)
+                state.app_state["synthesis"] = _validate_synthesis(synth)   # guarantee well-typed output
+                state.log(f"Reasoning Lead: correlated {len(agent_results)} agents + OSI "
+                          f"({len(all_threats)} threat(s), worst {synth.get('severity','clean')})",
+                          "ok", "reasoning-lead")
+            else:
+                state.app_state["synthesis"] = _validate_synthesis(
+                    {"story": "No correlated attack chain — too few findings to connect.",
+                     "severity": "clean", "correlated": False, "details": ""})
+                state.log("Reasoning Lead skipped — <2 findings to correlate (saving tokens)",
+                          "info", "reasoning-lead")
         except Exception as e:
             state.log(f"Reasoning Lead skipped: {e}", "warn", "reasoning-lead")
 

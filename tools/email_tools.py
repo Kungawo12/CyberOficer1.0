@@ -84,7 +84,7 @@ def _analyse_email_locally(subject, sender_addr, sender_name, body_snippet, has_
     }
 
 
-def scan_inbox(count: int = 30, folder: str = "INBOX") -> dict:
+def scan_inbox(count: int = 15, folder: str = "INBOX") -> dict:
     """
     Scan email and return ONLY summaries (never raw content). Prefers OAuth
     providers (Outlook, Gmail) that are signed in — scanning ALL connected ones
@@ -204,7 +204,7 @@ def email_test() -> dict:
         return {"ok": False, "message": f"Could not reach the mail server: {str(e)[:140]}"}
 
 
-def _scan_imap(count: int = 30, folder: str = "INBOX") -> dict:
+def _scan_imap(count: int = 15, folder: str = "INBOX") -> dict:
     """Scan via IMAP. Credentials come from the encrypted Keychain (or .env fallback)."""
     from tools.secrets import get_secret
     email_addr = get_secret("IMAP_EMAIL")
