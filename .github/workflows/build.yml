@@ -48,6 +48,10 @@ jobs:
         run: python -c "import main, server, scheduler; from oslayer import current; print('OK on', current().pretty)"
       - name: Run offline evals (deterministic detector suites)
         run: python evals/run.py
+      - name: OS-layer smoke test (EXERCISES the real OS-specific code on this runner)
+        # On windows-latest this actually runs winreg / netsh / PowerShell / Windows Update /
+        # BitLocker / psutil-removable code that a Mac dev box cannot test. Non-zero = red.
+        run: python evals/oslayer_smoke.py
 
   # ── 2) Build the downloadable apps — macOS .app + Windows .exe ────────────
   build:

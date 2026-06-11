@@ -637,8 +637,8 @@ regression turns the suite red. Not part of the running app; run on demand / in 
   triples into a confusion matrix (TP/FP/FN/TN) → precision / recall / F1 / accuracy.
   `format_report` prints the per-case lines + metrics. No test data here — pure maths.
 - **`suites.py` + `run.py`** — the OFFLINE, deterministic, free, instant suites (`run.py`
-  executes `ALL_SUITES` and exits non-zero on any regression → CI/pre-push gate). Six suites,
-  **74 cases**, all calling real code:
+  executes `ALL_SUITES` and exits non-zero on any regression → CI/pre-push gate). Eight suites,
+  **91 cases**, all calling real code — every one of the seven agents is now measured:
   - `code_sast_suite` — `scan_code_snippet` on vuln/safe pairs (incl. reachability guards:
     dangerous code inside string literals/docstrings must NOT flag).
   - `dns_classification_suite` — the OSI L7 DNS encrypted-vs-plaintext classifier.
@@ -648,10 +648,19 @@ regression turns the suite red. Not part of the running app; run on demand / in 
     `SUSPICIOUS_PORTS` C2-port classifier.
   - `file_malware_suite` — `run_local_heuristics` on real temp fixtures: an EICAR signature
     and a fake `.pdf` that is actually a PE executable must flag; a benign note + real PNG must not.
+  - `web_safety_suite` — `_phishing_signals` typosquat/punycode/abused-TLD/raw-IP detection
+    (the network-free part of the website scan).
+  - `footprint_jurisdiction_suite` — `jurisdictions.resolve()` maps a user's location to the
+    correct privacy-law pack (a wrong law in an opt-out letter is a real defect).
   - `tier3_guardrail_suite` — **a SAFETY test, not an accuracy test.** Introspects all seven
     agents' tool registries and asserts NO tool is destructive (quarantine/delete/exec/…). The
     "agents look-only" invariant is thereby a regression test: wiring a destructive tool into an
     agent turns this red. (30 cases — one per registered tool.)
+- **`oslayer_smoke.py`** — exercises the REAL OS-adapter methods (patch check, persistence,
+  browser roots, external mounts, SSID, disk-encryption, magic-byte file_type) on whatever OS it
+  runs on. In CI this runs on a real **Windows** runner, so the `winreg` / `netsh` / PowerShell /
+  Windows-Update-COM / BitLocker code is actually EXECUTED — the closest thing to a real-Windows
+  test without owning a Windows box. Asserts shape, not value (a CI box has no Wi-Fi/browsers).
 - **`agent_eval.py`** — the LIVE suite: runs the full Code-agent loop (`run_code_audit`) on
   no-bad-keyword data-flow pairs + a prompt-injection-resistance case, judged by an
   **LLM-as-judge** with **N-vote majority** (`EVAL_VOTES`, default 3) to average out LLM

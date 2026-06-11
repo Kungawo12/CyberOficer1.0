@@ -154,6 +154,56 @@ def file_malware_suite():
     return ("File malware heuristics", cases)
 
 
+def web_safety_suite():
+    """Web agent's PASSIVE typosquat/phishing signal detector on a hostname (no network):
+    _phishing_signals. Lookalike-brand domains, raw IPs, punycode, abused TLDs and hyphen-spam
+    must produce a signal; official domains must not. (The TLS/header/reputation parts of
+    scan_website need the network, so they're not unit-tested here.)"""
+    from tools.web_tools import _phishing_signals
+    phishing = [
+        ("brand typosquat (paypal)", "paypal-secure-login.com"),
+        ("abused TLD (.xyz)",        "account-update.xyz"),
+        ("hyphen spam",              "secure-a-b-c-d-update.com"),
+        ("raw IP host",              "192.168.0.1"),
+        ("punycode homograph",       "xn--pypal-4ve.com"),
+    ]
+    safe = [
+        ("official github", "github.com"),
+        ("official paypal", "paypal.com"),
+        ("official google", "google.com"),
+        ("plain .org",      "example.org"),
+    ]
+    cases = []
+    for nm, h in phishing:
+        cases.append((f"phish · {nm}", True,  bool(_phishing_signals(h))))
+    for nm, h in safe:
+        cases.append((f"safe · {nm}",  False, bool(_phishing_signals(h))))
+    return ("Website phishing/typosquat signals", cases)
+
+
+def footprint_jurisdiction_suite():
+    """Footprint agent must cite the RIGHT privacy law for where the user lives — a wrong law
+    in an opt-out letter is a real defect. jurisdictions.resolve() is fully deterministic; each
+    case asserts the correct law-pack (a wrong mapping shows as a MISS)."""
+    from tools.jurisdictions import resolve
+    # (name, country, state, expected_pack)
+    rows = [
+        ("US California → CCPA",        "US", "California", "US-CA"),
+        ("US 'CA' code → CCPA",         "US", "CA",         "US-CA"),
+        ("US Minnesota → MCDPA",        "US", "Minnesota",  "US-MN"),
+        ("US Texas → US fallback",      "US", "Texas",      "US-OTHER"),
+        ("Germany → EU/GDPR",           "DE", "",           "EU"),
+        ("UK → GB",                     "GB", "",           "GB"),
+        ("India → IN",                  "IN", "",           "IN"),
+        ("Brazil → universal default",  "BR", "",           "DEFAULT"),
+    ]
+    cases = []
+    for nm, c, s, exp in rows:
+        # expected=True (it SHOULD map correctly); predicted = it DID map correctly.
+        cases.append((f"law · {nm}", True, resolve(c, s) == exp))
+    return ("Footprint jurisdiction → applicable law", cases)
+
+
 # ── (b) GUARDRAIL SUITE — tests the SAFETY of the harness, not just accuracy ───────────
 
 def tier3_guardrail_suite():
@@ -185,4 +235,5 @@ def tier3_guardrail_suite():
 # Every suite the runner will execute. Add new suites here as the project grows.
 ALL_SUITES = [code_sast_suite, dns_classification_suite,
               email_phishing_suite, network_trust_suite, file_malware_suite,
+              web_safety_suite, footprint_jurisdiction_suite,
               tier3_guardrail_suite]
