@@ -217,6 +217,18 @@ async def approve_action(req: ApprovalRequest):
     """
     threat = next((t for t in state.app_state["threats"] if t.get("id") == req.threat_id), None)
 
+    # BROWSER EXTENSION: if the user clears an extension threat (dismiss/reject/respond),
+    # that means "this extension is safe" — persist its ID to the allowlist so the
+    # deterministic scanner never re-flags it. This is what makes "I said it's safe"
+    # actually STICK (the scanner is stateless and would otherwise re-detect it forever).
+    if threat and threat.get("ext_id") and req.action in ("dismiss", "reject", "respond"):
+        try:
+            from tools.file_tools import allow_extension
+            allow_extension(threat["ext_id"])
+            state.log(f"Extension marked safe — won't flag again ({threat['ext_id']})", "ok", "file-agent")
+        except Exception:
+            pass
+
     # RESPOND — not approve/reject. The user teaches the agent ("this is fine, it's my
     # own script"). We save that to memory (so it won't re-alert) and resolve the item;
     # no system change is made. This is the highest-value new decision type.

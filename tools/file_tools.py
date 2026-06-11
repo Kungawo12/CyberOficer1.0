@@ -248,6 +248,54 @@ _EXT_REVIEW = {
     "proxy":           "can reroute your web traffic",
 }
 
+# KNOWN-GOOD high-privilege extensions: these legitimately need powerful permissions
+# (e.g. `debugger`). Flagging them HIGH every scan is pure noise and embarrassing
+# (Claude's own extension was tripping this tool). Keyed by the official extension ID.
+_TRUSTED_EXT_IDS = {
+    "fcoeoabgfenejglbffodgkkbkcdhcgfn": "Claude (Anthropic)",
+    "aeblfdkhhhdcdjpifhhbdiojplfjncoa": "1Password",
+    "nngceckbapebfimnlniiiahkandclblb": "Bitwarden",
+}
+
+# USER allowlist — IDs the user has explicitly marked safe (dismiss/respond in the
+# dashboard). Persisted so the SAME extension is never re-flagged after the user clears
+# it — fixes the "I said it's safe but it keeps nagging" loop. This is the memory-aware
+# suppression: the deterministic scanner now respects the user's past decision.
+def _ext_allowlist_path():
+    from pathlib import Path
+    return Path(__file__).resolve().parent.parent / "data" / "ext_allowlist.json"
+
+def _user_allowed_ext_ids() -> set:
+    import json as _json
+    try:
+        return set(_json.loads(_ext_allowlist_path().read_text()))
+    except Exception:
+        return set()
+
+def allow_extension(ext_id: str) -> bool:
+    """Add an extension ID to the user's trusted allowlist so it is never re-flagged."""
+    import json as _json
+    if not ext_id:
+        return False
+    ids = _user_allowed_ext_ids()
+    ids.add(ext_id)
+    try:
+        p = _ext_allowlist_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(_json.dumps(sorted(ids)))
+        return True
+    except Exception:
+        return False
+
+def _ext_trust_reason(ext_id: str):
+    """Return WHY an extension is trusted (publisher name or 'user-approved'), or None."""
+    if ext_id in _TRUSTED_EXT_IDS:
+        return f"trusted publisher: {_TRUSTED_EXT_IDS[ext_id]}"
+    if ext_id in _user_allowed_ext_ids():
+        return "you marked this extension safe"
+    return None
+
+
 def check_browser_extensions() -> dict:
     """AUDIT installed browser extensions by their declared permissions (manifest only —
     NEVER your cookies, history, or browsing data). The value is the reviewable INVENTORY;
@@ -294,14 +342,25 @@ def check_browser_extensions() -> dict:
                              "permissions": perms[:20]})
                 danger = [f"{p}: {_EXT_DANGEROUS[p]}" for p in perms if p in _EXT_DANGEROUS]
                 if danger:
-                    threats.append({
-                        "title": f"[HIGH] High-privilege browser extension: {name[:48]} ({browser})",
-                        "severity": "high",
-                        "findings": danger + [f"id: {ext_id.name}"],
-                        "recommendation": "This extension can control your whole browser. CONFIRM you "
-                                          "installed it and trust the publisher (e.g. Claude/1Password do "
-                                          "this legitimately). If you don't recognise it, remove it.",
-                    })
+                    trust = _ext_trust_reason(ext_id.name)
+                    if trust:
+                        # High-privilege BUT trusted/approved → informational, NOT a threat.
+                        # This is why Claude/1Password (and anything you marked safe) no
+                        # longer get re-flagged HIGH on every scan.
+                        review.append({"name": name, "browser": browser,
+                                       "capabilities": danger + [trust], "trusted": True})
+                    else:
+                        threats.append({
+                            "title": f"[HIGH] High-privilege browser extension: {name[:48]} ({browser})",
+                            "severity": "high",
+                            "category": "extension",
+                            "ext_id": ext_id.name,   # lets the dashboard remember "safe" by ID
+                            "findings": danger + [f"id: {ext_id.name}"],
+                            "recommendation": "This extension can control your whole browser. CONFIRM you "
+                                              "installed it and trust the publisher (e.g. Claude/1Password do "
+                                              "this legitimately). If you don't recognise it, remove it. "
+                                              "Dismissing it here marks it safe so it won't be flagged again.",
+                        })
                 else:
                     notable = [f"{p}: {_EXT_REVIEW[p]}" for p in perms if p in _EXT_REVIEW]
                     if notable:

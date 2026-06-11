@@ -1071,6 +1071,7 @@ def _normalize_threat(entry, agent: str, raw: dict) -> dict:
         message_id = entry.get("message_id", "")
         provider   = entry.get("provider", "")
         fix_action = entry.get("fix_action", "")
+        ext_id     = entry.get("ext_id", "")   # browser-extension threats carry their ID
     else:
         # Plain string threat (e.g. "Suspicious connection: 1.2.3.4:4444 — ...")
         title     = str(entry)[:200]
@@ -1080,7 +1081,7 @@ def _normalize_threat(entry, agent: str, raw: dict) -> dict:
                      "low"      if "low"      in low else "high")
         detail    = raw.get("recommendation") or raw.get("note", "")
         file_path = raw.get("file") or raw.get("file_path")
-        message_id = provider = fix_action = ""
+        message_id = provider = fix_action = ext_id = ""
 
     if severity not in ("critical", "high", "medium", "low"):
         severity = "high"
@@ -1098,6 +1099,7 @@ def _normalize_threat(entry, agent: str, raw: dict) -> dict:
         "message_id": message_id,
         "provider":  provider,
         "fix_action": fix_action,
+        "ext_id":    ext_id,
         "actionable": bool(file_path) or deletable_email or bool(fix_action),
         "time":      datetime.datetime.now().isoformat(),
         "status":    "open",
