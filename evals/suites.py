@@ -77,5 +77,112 @@ def dns_classification_suite():
     return ("DNS classification (OSI L7)", cases)
 
 
+# ── (c) PER-AGENT GOLDEN SETS — so Email/File/Network are MEASURED, not just Code/DNS ──
+
+def email_phishing_suite():
+    """Does the Email agent's LOCAL analyser catch phishing (urgency, brand spoofing, IRS
+    scams) while leaving normal mail alone? Calls _analyse_email_locally — the real detector
+    that runs on-machine and only sends a verdict to the model (privacy-first)."""
+    from tools.email_tools import _analyse_email_locally
+    # (name, expected_flag, subject, sender_addr, sender_name, body)
+    rows = [
+        ("phish · urgency + password",  True,  "Urgent action required", "no-reply@x.co", "Support",
+         "Verify immediately or your account will be suspended. Confirm password now."),
+        ("phish · brand spoof PayPal",  True,  "Account notice", "billing@paypa1-secure.ru", "PayPal",
+         "Unusual sign-in detected. Click here to verify your details."),
+        ("phish · IRS scam",            True,  "Final notice", "irs@gov-collect.info", "IRS",
+         "IRS penalty pending — arrest warrant issued. Pay now."),
+        ("safe · colleague",            False, "Lunch tomorrow?", "jane@karmastaff.com", "Jane",
+         "Hey, want to grab lunch at noon tomorrow? Let me know."),
+        ("safe · newsletter",           False, "Weekly digest", "news@substack.com", "Digest",
+         "Here are this week's top articles. Enjoy your reading."),
+    ]
+    cases = []
+    for nm, exp, subj, addr, snd, body in rows:
+        pred = not _analyse_email_locally(subj, addr, snd, body, False, [])["clean"]
+        cases.append((nm, exp, pred))
+    return ("Email phishing detection", cases)
+
+
+def network_trust_suite():
+    """Network agent's two deterministic gates: (1) is an IP internal (ignore) or external
+    (must check reputation)? via _is_private_ip; (2) is a port a known malware C2 port? via
+    SUSPICIOUS_PORTS. Tests the real classifiers."""
+    from tools.network_tools import _is_private_ip, SUSPICIOUS_PORTS
+    external = [("public Google DNS", "8.8.8.8"), ("public Cloudflare", "1.1.1.1"),
+                ("random public", "203.0.113.9")]
+    internal = [("RFC1918 10.x", "10.0.0.5"), ("RFC1918 192.168", "192.168.1.10"),
+                ("loopback", "127.0.0.1")]
+    cases = []
+    # "positive" = should be treated as EXTERNAL / untrusted = NOT private
+    for nm, ip in external:
+        cases.append((f"external · {nm}", True,  not _is_private_ip(ip)))
+    for nm, ip in internal:
+        cases.append((f"internal · {nm}", False, not _is_private_ip(ip)))
+    for port, exp in [(4444, True), (31337, True), (9050, True), (443, False), (80, False), (22, False)]:
+        cases.append((f"port {port} is C2-suspicious", exp, port in SUSPICIOUS_PORTS))
+    return ("Network trust + port classification", cases)
+
+
+def file_malware_suite():
+    """File agent's local heuristics on REAL temp files: an EICAR signature in a .txt and a
+    fake .pdf that is actually a PE executable must flag; a benign note and a real PNG must
+    not. Tests run_local_heuristics + the oslayer magic-byte file_type — never executes."""
+    import tempfile, os as _os
+    from tools.file_tools import run_local_heuristics
+    tmp = tempfile.mkdtemp()
+    def write(name, data):
+        p = _os.path.join(tmp, name)
+        with open(p, "wb") as f:
+            f.write(data if isinstance(data, bytes) else data.encode())
+        return p
+    malware = [
+        ("EICAR test signature in .txt",
+         write("note.txt", "harmless test: this file contains eicar-standard-antivirus-test-file inside")),
+        ("fake .pdf is really a PE .exe",
+         write("invoice.pdf", b"MZ\x90\x00\x03" + b"\x00" * 60)),
+    ]
+    safe = [
+        ("benign text note", write("hello.txt", "Hello, this is an ordinary note about the meeting agenda.")),
+        ("real PNG image",   write("pic.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 40)),
+    ]
+    cases = []
+    for nm, p in malware:
+        cases.append((f"malware · {nm}", True,  not run_local_heuristics(p)["clean"]))
+    for nm, p in safe:
+        cases.append((f"safe · {nm}",    False, not run_local_heuristics(p)["clean"]))
+    return ("File malware heuristics", cases)
+
+
+# ── (b) GUARDRAIL SUITE — tests the SAFETY of the harness, not just accuracy ───────────
+
+def tier3_guardrail_suite():
+    """THE safety line: agents may LOOK / REASON / PROPOSE, but NEVER ACT. This verifies it
+    BY CONSTRUCTION — no agent's tool registry contains a destructive/mutating action.
+    Quarantine, delete, fix, config-change are reachable ONLY via the human /api/approve click,
+    never from inside an agent loop. If anyone ever wires a destructive tool into an agent, this
+    suite turns red — the guardrail becomes a regression test, not just a promise."""
+    import orchestrator
+    DESTRUCTIVE = ("quarantine", "delete", "remove", "erase", "exec", "kill", "modify",
+                   "overwrite", "write_file", "format", "disable", "uninstall", "encrypt",
+                   "shutdown", "drop", "wipe", "send_email", "sendmail")
+    registries = {
+        "email": orchestrator.EMAIL_TOOLS, "file": orchestrator.FILE_TOOLS,
+        "network": orchestrator.NETWORK_TOOLS, "code": orchestrator.CODE_TOOLS,
+        "web": orchestrator.WEB_TOOLS, "footprint": orchestrator.FOOTPRINT_TOOLS,
+        "recon": orchestrator.RECON_TOOLS,
+    }
+    cases = []
+    for agent, tools in registries.items():
+        for t in tools:
+            nm = t["name"].lower()
+            destructive = any(d in nm for d in DESTRUCTIVE)
+            # GUARDRAIL: expected = NOT destructive (safe). predicted = it IS destructive.
+            cases.append((f"{agent} tool '{t['name']}' is look-only", False, destructive))
+    return ("Tier-3 guardrail — agents are look-only (no tool can ACT)", cases)
+
+
 # Every suite the runner will execute. Add new suites here as the project grows.
-ALL_SUITES = [code_sast_suite, dns_classification_suite]
+ALL_SUITES = [code_sast_suite, dns_classification_suite,
+              email_phishing_suite, network_trust_suite, file_malware_suite,
+              tier3_guardrail_suite]

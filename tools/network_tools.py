@@ -8,6 +8,11 @@ from pathlib import Path
 # surfaces only VERDICTS (rates/destination counts) — never traffic content (privacy #6).
 _DLP_STATE = Path("data/dlp/state.json")
 
+# Ports strongly associated with malware C2 / backdoors (Metasploit default 4444,
+# elite 1337/31337, IRC botnets 6667, Tor 9001/9050). Module-level so the eval harness
+# can test the classifier against real code, not a copy.
+SUSPICIOUS_PORTS = {4444, 1337, 31337, 6667, 9001, 9050}
+
 
 def _is_private_ip(ip: str) -> bool:
     if ip in ("0.0.0.0", "::", "::1"):
@@ -126,7 +131,6 @@ def check_active_connections() -> dict:
         cmd = ["netstat","-an","-p","tcp"] if platform.system()=="Darwin" else ["netstat","-an","--tcp"]
         r   = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
         suspicious, foreign_ips = [], set()
-        SUSPICIOUS_PORTS = {4444,1337,31337,6667,9001,9050}
         for line in r.stdout.splitlines():
             if "ESTABLISHED" not in line: continue
             parts = line.split()
