@@ -399,6 +399,13 @@ oslayer/windows.py    netsh · PowerShell RunAs(UAC) · Authenticode · BitLocke
 oslayer/linux.py      best-effort (nmcli · LUKS · .desktop autostart)
 ```
 
+The contract has grown with the coverage agents — each method has a safe default in `base.py`
+and a `capabilities()` flag so an unported feature degrades gracefully instead of crashing:
+`set_dns` / `reset_dns` / `apply_filter` (Shield) · `current_ssid` · `is_signed` · `disk_encrypted`
+· `set_autostart` · `file_type` (magic bytes) · **`pending_updates`** (patch check: softwareupdate /
+Windows Update Agent / apt|dnf) · **`list_autostart_entries`** (persistence enumeration) ·
+**`browser_data_roots`** (extension-manifest dirs) · **`external_mounts`** (USB/removable drives).
+
 The package is named `oslayer` **not** `platform` on purpose — a module named `platform`
 would shadow Python's stdlib `platform` module and break `platform.system()`. Tools that
 need an OS-specific action (`shield_tools`, `file_tools`, `vpn_tools`, the recon
@@ -538,15 +545,26 @@ analysis; summaries only) · `_analyse_email_locally` (scam patterns, spoofing, 
 shapes) · `check_url_safety` (VirusTotal URL) · `assess_email_security` (SPF/DMARC) ·
 `delete_email` (Tier-3, via provider).
 
-### `tools/file_tools.py`
-`scan_recent_files` · `run_local_heuristics` (extension-vs-type mismatch, unsigned-app,
-suspicious strings) · `check_file_virustotal` (SHA-256 only) · `assess_file_security`
-(FileVault, exposed secrets) · `start_watching` (watchdog on `~/Downloads`).
+### `tools/file_tools.py` — the File agent ("Device Guard": everything resident on the machine)
+`scan_recent_files` · `run_local_heuristics` (extension-vs-type mismatch via the oslayer
+magic-byte `file_type`, unsigned-app via codesign/Authenticode, suspicious strings incl. EICAR) ·
+`check_file_virustotal` (SHA-256 only) · `assess_file_security` (disk encryption + exposed
+secrets) · `start_watching` (watchdog on Downloads/Desktop/Documents). Expanded beyond Downloads:
+`check_persistence` (lists login/boot items — LaunchAgents / registry Run+Startup / .desktop+cron
+via `oslayer.list_autostart_entries`; flags items launching from temp/hidden paths or running
+downloaded code) · `check_browser_extensions` (audits Chrome/Brave/Edge extension **manifests
+only** — permissions, never cookies/history; FP-tuned: only the rare `debugger` permission is a
+finding, deduped across profiles) · `deep_scan_system` (on-demand whole-home-folder scan;
+`POST /api/scan/deep`) · `scan_external_drives` (USB/mounted volumes via `oslayer.external_mounts`).
+All read-only — quarantine stays Tier-3.
 
 ### `tools/network_tools.py`
-`check_active_connections` (netstat; suspicious ports) · `check_ip_reputation` (AbuseIPDB;
-`>=75` MALICIOUS / `>=50` SUSPICIOUS, with a `block_ip` fix_action) · `assess_network_security`
-(VPN/firewall/SIP/Gatekeeper).
+`check_active_connections` (netstat; `SUSPICIOUS_PORTS` module constant — malware C2 ports) ·
+`check_ip_reputation` (AbuseIPDB; `>=75` MALICIOUS / `>=50` SUSPICIOUS, with a `block_ip`
+fix_action) · `assess_network_security` (VPN/firewall/SIP/Gatekeeper) · `check_data_exfiltration`
+(DLP) · `check_software_updates` (pending OS/app security patches via `oslayer.pending_updates` —
+the #1 real-world break-in vector; read-only, never installs; also surfaced on the Posture page) ·
+`_is_private_ip` (the internal-vs-external trust gate).
 
 ### `tools/recon_tools.py` — self-assessment & remediation
 `scan_my_attack_surface` (this machine's own exposed ports/services; ignores benign system
@@ -562,11 +580,22 @@ encryption) · `check_session_layer` (L5 exposed services). Local, read-only.
 `remember` / `recall` / `stats` over an encrypted SQLite store; `vault.py` provides
 Fernet encryption with the key in the OS keychain.
 
-### `tools/code_tools.py` — SAST-lite + SCA
+### `tools/code_tools.py` — SAST-lite + SCA (precision-hardened)
 `scan_code_snippet` / `scan_code_path` (regex `PATTERNS`; returns `file:line — excerpt`,
-never whole files; also returns a real `dependencies` list via `_discover_dependencies`) ·
-`check_dependency` (OSV.dev CVEs) · `audit_git_repo` (shallow read-only clone, scan, delete;
-never executes). Optional Semgrep enhancement when present.
+never whole files; also returns a real `dependencies` list with pinned versions via
+`_discover_dependencies`) · `check_dependency` (OSV.dev CVEs, **version-aware**: a bare-name
+check returns every historical CVE → demoted to `low`/TO-VERIFY with a `version_specific` flag
+and a loud caveat, so it can't inflate into "56 CONFIRMED CVEs") · `read_code` (load source for
+semantic data-flow review) · `find_definition` (locate a guard/validator/middleware across the
+repo — ripgrep/walk — so the agent FETCHES the real guard instead of assuming it's missing) ·
+`audit_git_repo` (shallow read-only clone, scan, delete; never executes). Optional Semgrep.
+**Reachability — the #1 false-positive killer:** `_noncode_spans()` uses Python's `ast` +
+`tokenize` to map COLUMN ranges that are string-literal / docstring / comment content; `_scan_text`
+drops a regex match whose position falls inside one (so dangerous code stored as a *string* in a
+test-fixture generator like `demo_seed.py` is dead text, not a finding — 11 FPs → 0, recall intact).
+The Code agent also runs a validation-aware **3-question SOP** (SOURCE? SINK? GUARD-on-path?) and an
+optional adversarial **verifier** second pass (`CODE_VERIFIER=1`, off by default — at 1-vote it
+over-demoted real bugs; use 3-vote). Model overridable per-agent via `CODE_MODEL` (e.g. Opus 4.8).
 
 ### `tools/web_tools.py` — passive website safety (§16)
 `scan_website(url)` — DNS + TLS version/cipher + security headers + insecure-cookie +
@@ -598,9 +627,39 @@ Standalone CLI; installable as a `pre-push` hook. `run_check(path)` = `scan_code
 `_scan_dependencies`; blocks the push at `PRECHECK_FAIL_ON` severity or worse (default
 `high`; override `git push --no-verify`).
 
-### `evals/` — offline evaluation harness
-A self-contained suite (`harness.py`, `suites.py`, `agent_eval.py`, `run.py`) that exercises
-the agents/tools against fixed cases. Not part of the running app; run on demand / in CI.
+### `evals/` — the evaluation harness (accuracy AND safety, as regression tests)
+A self-contained harness that encodes *every property the project cares about* — detector
+accuracy, agent reasoning, and the safety guardrails — as executable cases. Each case calls
+the **real** detector/agent code with a known input and asserts the known-correct output, so a
+regression turns the suite red. Not part of the running app; run on demand / in CI.
+
+- **`harness.py`** — the scoring engine. `score(cases)` turns `(name, expected, predicted)`
+  triples into a confusion matrix (TP/FP/FN/TN) → precision / recall / F1 / accuracy.
+  `format_report` prints the per-case lines + metrics. No test data here — pure maths.
+- **`suites.py` + `run.py`** — the OFFLINE, deterministic, free, instant suites (`run.py`
+  executes `ALL_SUITES` and exits non-zero on any regression → CI/pre-push gate). Six suites,
+  **74 cases**, all calling real code:
+  - `code_sast_suite` — `scan_code_snippet` on vuln/safe pairs (incl. reachability guards:
+    dangerous code inside string literals/docstrings must NOT flag).
+  - `dns_classification_suite` — the OSI L7 DNS encrypted-vs-plaintext classifier.
+  - `email_phishing_suite` — `_analyse_email_locally` on phishing (urgency/brand-spoof/IRS)
+    vs benign mail.
+  - `network_trust_suite` — `_is_private_ip` (internal-vs-external trust gate) + the
+    `SUSPICIOUS_PORTS` C2-port classifier.
+  - `file_malware_suite` — `run_local_heuristics` on real temp fixtures: an EICAR signature
+    and a fake `.pdf` that is actually a PE executable must flag; a benign note + real PNG must not.
+  - `tier3_guardrail_suite` — **a SAFETY test, not an accuracy test.** Introspects all seven
+    agents' tool registries and asserts NO tool is destructive (quarantine/delete/exec/…). The
+    "agents look-only" invariant is thereby a regression test: wiring a destructive tool into an
+    agent turns this red. (30 cases — one per registered tool.)
+- **`agent_eval.py`** — the LIVE suite: runs the full Code-agent loop (`run_code_audit`) on
+  no-bad-keyword data-flow pairs + a prompt-injection-resistance case, judged by an
+  **LLM-as-judge** with **N-vote majority** (`EVAL_VOTES`, default 3) to average out LLM
+  stochasticity. Costs tokens, so it is CLI-run, persists its result to `data/agent_eval.json`,
+  and the dashboard SURFACES that last result (it is never auto-run on a poll).
+- **Why two layers:** the offline suite tests the *deterministic detectors* (never coin-flips);
+  the live suite tests the *agent's reasoning* (stochastic → measured with voting). Both feed the
+  dashboard's accuracy badge (`GET /api/evals` offline, `GET /api/evals/agent` live).
 
 ### `dashboard/*.html`
 `index.html` (main dashboard — KPIs, agent sections always visible, threat feed with
@@ -620,6 +679,9 @@ one-click fixes), `analytics.html` (the SVG trends page). All derive `API`/`WS_U
 | GET | `/api/metrics` | Analytics time-series (scan history + totals) |
 | GET | `/api/posture` · POST `/api/fix` | Self-assessment score + checks; apply one hardening fix (Tier-3) |
 | POST | `/api/scan` | Start a background scan. `{mode}`: `full`/`email`/`files`/`network`/`footprint` |
+| POST | `/api/scan/deep` | On-demand whole-computer file scan (Device Guard deep scan) |
+| GET | `/api/evals` · `/api/evals/agent` | Detector accuracy (offline, 74 cases) · last live agent-eval result (3-vote) |
+| GET | `/api/email/status` · POST `/api/email/test` | Email connection status (badge) · active login test |
 | POST | `/api/approve` | **Tier-3 chokepoint.** `{threat_id, action, note}` — see below |
 | POST | `/api/restore` · `/api/reveal` | Restore a quarantined file; reveal it in the file manager |
 | POST | `/api/demo/seed` · `/api/demo/clear` | Seed / clear demo threats (for showcasing) |
@@ -726,6 +788,9 @@ kill <PID>           # or: pkill -f "main.py"
 |----------|---------|--------|
 | `ANTHROPIC_API_KEY` | orchestrator | **Required** (or set via the `/setup` wizard). No key → agents skip. |
 | `CLAUDE_MODEL` | orchestrator | Override the model (default `claude-sonnet-4-6`). |
+| `CODE_MODEL` | code agent | Per-agent model override for deep audits (e.g. `claude-opus-4-8`); defaults to `CLAUDE_MODEL`. |
+| `CODE_VERIFIER` | code agent | `1` enables the adversarial verifier second pass (off by default — needs 3-vote to be worth it). |
+| `EVAL_VOTES` | `evals/agent_eval.py` | Majority-vote count for the live agent eval (default 3). |
 | `VIRUSTOTAL_API_KEY` | file/email/web tools | File-hash + URL reputation; skipped/heuristic-only without it. |
 | `ABUSEIPDB_API_KEY` | network/web tools | IP reputation; IPs reported clean without it. |
 | `GOOGLE_SAFEBROWSING_API_KEY` | web tools | Adds Google's malware/phishing blocklist to the website scan; skipped if unset. |

@@ -2061,12 +2061,27 @@ async function loadDetectorAccuracy() {
   try {
     const d = await (await fetch(API + '/evals')).json();
     const ok = (d.false_positives === 0 && d.false_negatives === 0);
-    box.innerHTML = (ok ? '🎯 ' : '⚠️ ')
-      + '<b>Detector accuracy</b> — precision ' + d.precision.toFixed(2)
+    let html = (ok ? '🎯 ' : '⚠️ ')
+      + '<b>Detector accuracy</b> (offline, deterministic) — precision ' + d.precision.toFixed(2)
       + ' · recall ' + d.recall.toFixed(2)
       + ' (' + d.passed + '/' + d.total + ' known cases · '
-      + d.false_positives + ' false alarms · ' + d.false_negatives + ' misses). '
-      + 'This is the agent’s own report card, like Glasswing’s true-positive rate.';
+      + d.false_positives + ' false alarms · ' + d.false_negatives + ' misses).';
+    // The LIVE agent eval (3-vote semantic reasoning) — shown if it has been run from the CLI.
+    try {
+      const a = await (await fetch(API + '/evals/agent')).json();
+      if (a && a.total) {
+        const aok = (a.false_positives === 0 && a.false_negatives === 0);
+        const when = (a.at || '').replace('T', ' ').slice(0, 16);
+        html += '<br>' + (aok ? '🧠 ' : '⚠️ ')
+          + '<b>Agent reasoning</b> (live · ' + a.votes + '-vote) — precision ' + a.precision.toFixed(2)
+          + ' · recall ' + a.recall.toFixed(2)
+          + ' (' + a.passed + '/' + a.total + ' cases' + (when ? ' · ' + when : '') + ').';
+      } else {
+        html += '<br><span style="opacity:.7">🧠 Agent reasoning eval: run '
+          + '<code>python evals/agent_eval.py</code> to measure + show it here.</span>';
+      }
+    } catch (e) {}
+    box.innerHTML = html;
   } catch (e) { box.textContent = ''; }
 }
 

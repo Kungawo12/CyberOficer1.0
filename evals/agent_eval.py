@@ -138,8 +138,28 @@ async def _run():
     for name, expected, code in CASES:
         flagged = await _judge_case(run_code_audit, code)
         cases.append((name, expected, flagged))
-    print(format_report("Code Agent — semantic reasoning (live)", score(cases)))
+    r = score(cases)
+    print(format_report("Code Agent — semantic reasoning (live)", r))
     print("=" * 64 + "\n")
+    _persist_result(r)
+
+
+def _persist_result(r: dict) -> None:
+    """Save the live agent-eval result so the dashboard can DISPLAY it (the live eval costs
+    tokens, so it is never auto-run on a poll — we show the last CLI run instead)."""
+    try:
+        import json, datetime
+        from tools.paths import data_path
+        out = {
+            "precision": round(r["precision"], 3), "recall": round(r["recall"], 3),
+            "f1": round(r["f1"], 3), "passed": r["passed"], "total": r["total"],
+            "false_positives": r["fp"], "false_negatives": r["fn"],
+            "votes": VOTES, "at": datetime.datetime.now().isoformat(timespec="seconds"),
+        }
+        data_path("agent_eval.json").write_text(json.dumps(out))
+        print(f"(saved to dashboard — {r['passed']}/{r['total']}, {VOTES}-vote)\n")
+    except Exception:
+        pass
 
 
 def main() -> int:

@@ -627,6 +627,21 @@ async def evals_report():
     return await asyncio.to_thread(_run)
 
 
+@app.get("/api/evals/agent")
+async def agent_evals_report():
+    """The LAST live agent-eval result (the 3-vote semantic reasoning run). It costs tokens,
+    so it is NOT run here — `python evals/agent_eval.py` runs it from the CLI and persists the
+    result, and this just surfaces it on the dashboard. Returns {} if never run."""
+    try:
+        from tools.paths import data_path
+        p = data_path("agent_eval.json")
+        if p.exists():
+            return json.loads(p.read_text())
+    except Exception:
+        pass
+    return {}
+
+
 @app.get("/api/os")
 async def os_info():
     """Which OS we're on and what it can do — the dashboard uses this to grey out
