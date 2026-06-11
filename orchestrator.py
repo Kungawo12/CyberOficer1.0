@@ -173,6 +173,7 @@ async def run_specialist(
     max_steps = 15   # safety limit
     errored  = False  # FAIL-SAFE: if the API call fails, we must NOT report "clean" — a
                       # missed scan that looks like "all clear" is the worst failure mode.
+    errored_msg = ""  # a clean, human reason when errored (e.g. out of API credits)
 
     state.log(f"{agent_name} agent started", "action", agent_name)
 
@@ -205,8 +206,16 @@ async def run_specialist(
                 ))
             )
         except Exception as e:
-            errored = True   # FAIL-SAFE: API failed after retries — never report this as "clean"
-            state.log(f"{agent_name} API error (after retries): {e}", "error", agent_name)
+            errored = True   # FAIL-SAFE: API failed — never report this as "clean"
+            low = str(e).lower()
+            if any(t in low for t in ("credit balance", "billing", "too low", "purchase credits", "insufficient")):
+                errored_msg = ("Out of Anthropic API credits — add credits at "
+                               "console.anthropic.com → Billing to resume AI scans.")
+            elif "authentication" in low or "x-api-key" in low or "401" in low:
+                errored_msg = "Invalid/expired API key — re-enter it on the setup page."
+            else:
+                errored_msg = f"API error: {str(e)[:140]}"
+            state.log(f"{agent_name}: {errored_msg}", "error", agent_name)
             break
 
         # Tool calls
@@ -262,10 +271,10 @@ async def run_specialist(
 
     # Loop ended without a final verdict: either the API errored (errored=True) or we hit
     # max_steps. FAIL-SAFE — an errored scan reports INCOMPLETE/unknown, never "clean".
-    incomplete = ("⚠ Scan INCOMPLETE — the agent could not finish (API error / rate limit). "
-                  "Status UNKNOWN — this is NOT a clean result.")
+    incomplete = (f"⚠ Scan INCOMPLETE — status UNKNOWN, NOT a clean result. "
+                  f"{errored_msg}".strip())
     return {"agent": agent_name, "threats": findings, "raw_outputs": raw_outputs,
-            "counts": counts, "errored": errored,
+            "counts": counts, "errored": errored, "errored_msg": errored_msg,
             "summary": (incomplete if errored else "Max steps reached")}
 
 
