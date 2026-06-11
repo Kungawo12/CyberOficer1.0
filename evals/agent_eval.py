@@ -118,14 +118,27 @@ VOTES = int(os.getenv("EVAL_VOTES", "3"))
 
 
 async def _judge_case(run_code_audit, code: str) -> bool:
-    """Audit + judge the case VOTES times; return the majority verdict."""
+    """Audit + judge the case VOTES times; return the majority verdict.
+
+    RELIABILITY: a transient API failure (rate-limit / overload) makes the agent return an
+    `errored` result with no findings — which must NEVER be scored as a confident 'clean'
+    (that would turn an infra hiccup into a false 'all clear', the worst failure mode for a
+    security tool). So each vote RETRIES on an errored/exception result instead of counting
+    it as not-flagged. This is what stops a flaky run from tanking recall."""
     flags = []
     for _ in range(VOTES):
-        try:
-            result = await run_code_audit("snippet", code)
-            flags.append(await asyncio.to_thread(_llm_judge, code, result))
-        except Exception:
-            flags.append(False)
+        flag = False
+        for attempt in range(4):
+            try:
+                result = await run_code_audit("snippet", code)
+                if result.get("errored"):
+                    await asyncio.sleep(1.5 * (attempt + 1))   # back off, then re-run this vote
+                    continue
+                flag = await asyncio.to_thread(_llm_judge, code, result)
+                break
+            except Exception:
+                await asyncio.sleep(1.5 * (attempt + 1))
+        flags.append(flag)
     return sum(1 for f in flags if f) > len(flags) // 2     # majority
 
 

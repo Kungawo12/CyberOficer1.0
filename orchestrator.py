@@ -160,7 +160,8 @@ async def run_specialist(
     Privacy-first: only summaries of sensitive data are passed to Claude.
     """
     if not ANTHROPIC_API_KEY:
-        return {"agent": agent_name, "threats": [], "summary": "API key not set — skipping"}
+        return {"agent": agent_name, "threats": [], "errored": True,
+                "summary": "API key not set — scan did NOT run (status unknown, NOT cleared)"}
 
     model    = model or MODEL
     client   = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
@@ -170,6 +171,8 @@ async def run_specialist(
     counts   = {"emails_scanned": 0, "files_scanned": 0}
     step     = 0
     max_steps = 15   # safety limit
+    errored  = False  # FAIL-SAFE: if the API call fails, we must NOT report "clean" — a
+                      # missed scan that looks like "all clear" is the worst failure mode.
 
     state.log(f"{agent_name} agent started", "action", agent_name)
 
@@ -184,7 +187,7 @@ async def run_specialist(
             # the system block covers the tools too (request order is tools→system),
             # so the whole static prefix is reused. (No-op if under the cache minimum.)
             response = await asyncio.to_thread(
-                lambda: client.messages.create(
+                lambda: _with_retries(lambda: client.messages.create(
                     model      = model,
                     max_tokens = 2048,
                     system     = [{"type": "text",
@@ -199,10 +202,11 @@ async def run_specialist(
                     # (OSI layer eyes) is given ONLY to the agents whose job needs it.
                     tools      = tools_schema + MEMORY_TOOLS + (vision_tools or []),
                     messages   = messages,
-                )
+                ))
             )
         except Exception as e:
-            state.log(f"{agent_name} API error: {e}", "error", agent_name)
+            errored = True   # FAIL-SAFE: API failed after retries — never report this as "clean"
+            state.log(f"{agent_name} API error (after retries): {e}", "error", agent_name)
             break
 
         # Tool calls
@@ -253,10 +257,16 @@ async def run_specialist(
                 "counts":   counts,
                 "summary":  summary,
                 "steps":    step,
+                "errored":  False,
             }
 
+    # Loop ended without a final verdict: either the API errored (errored=True) or we hit
+    # max_steps. FAIL-SAFE — an errored scan reports INCOMPLETE/unknown, never "clean".
+    incomplete = ("⚠ Scan INCOMPLETE — the agent could not finish (API error / rate limit). "
+                  "Status UNKNOWN — this is NOT a clean result.")
     return {"agent": agent_name, "threats": findings, "raw_outputs": raw_outputs,
-            "counts": counts, "summary": "Max steps reached"}
+            "counts": counts, "errored": errored,
+            "summary": (incomplete if errored else "Max steps reached")}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1311,7 +1321,7 @@ async def run_code_audit(target_type: str, value: str, ecosystem: str = "PyPI") 
     state.log(f"Code audit complete — {report.get('issues_found', 0)} issue(s)"
               + (" · verified" if verified else ""), "ok", "code-agent")
     return {"report": report, "summary": result.get("summary", ""), "threats": threats,
-            "verified": verified, "agent": "code-agent"}
+            "verified": verified, "errored": result.get("errored", False), "agent": "code-agent"}
 
 
 async def run_website_scan(url: str) -> dict:
