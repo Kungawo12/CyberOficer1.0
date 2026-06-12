@@ -24,8 +24,9 @@ import getpass
 import datetime
 import threading
 from pathlib import Path
+from tools.paths import data_dir
 
-SIEM_DIR = Path("data/siem")
+SIEM_DIR = data_dir() / "siem"
 SIEM_LOG = SIEM_DIR / "cyberofficer_events.json"   # JSONL: one JSON event per line
 _lock = threading.Lock()
 

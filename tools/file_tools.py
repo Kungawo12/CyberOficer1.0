@@ -28,6 +28,7 @@ _SKIP_DIRS = {"node_modules", ".git", "Library", ".Trash", ".cache", "venv", ".v
 # produces only false positives. We scan real scripts/text where those words ARE suspicious.
 _TEXTY_EXT = {".txt", ".com", ".scr", ".vbs", ".command"}
 _MAX_FILES = 400   # safety cap so a whole-disk scan stays fast and token-light
+_ALL_TIME_HOURS = 24 * 365 * 100   # ~100y = "no recency filter" → scan ALL files, not just recent
 
 # CyberOfficer's own project root — NEVER scan ourselves (an AV must exclude its own
 # signature database, or it flags its own detection keywords as malware).
@@ -36,25 +37,27 @@ _APP_DIR = Path(__file__).resolve().parent.parent
 
 def _scan_folders() -> list:
     """
-    Folders the file agent scans. Default: Downloads + Desktop + Documents.
-    Override/extend with FILE_SCAN_PATHS (comma-separated). To scan the WHOLE home
-    directory, set FILE_SCAN_PATHS=~   (slower, but covers everything).
+    Folders the file agent scans. Default now covers the WHOLE home folder — but the
+    download hotspots come FIRST so the _MAX_FILES cap is always spent on the most
+    likely threat locations before the rest of home. Override with FILE_SCAN_PATHS.
     """
     extra = [p.strip() for p in os.getenv("FILE_SCAN_PATHS", "").split(",") if p.strip()]
-    chosen = extra or ["~/Downloads", "~/Desktop", "~/Documents"]
+    chosen = extra or ["~/Downloads", "~/Desktop", "~/Documents", "~"]   # hotspots first, then everything
     return [Path(p).expanduser() for p in chosen]
 
 
-def scan_recent_files(hours_back: int = 24, folder: str = "") -> dict:
+def scan_recent_files(hours_back: int = _ALL_TIME_HOURS, folder: str = "") -> dict:
     """
-    Scan recently-changed files across the chosen folders (default Downloads/Desktop/
-    Documents; whole-computer via FILE_SCAN_PATHS). Runs local heuristics on risky-type
+    Scan files across the WHOLE home folder by default (hotspots first — see
+    _scan_folders), all ages (no recency filter). Runs local heuristics on risky-type
     files AND on small content files (so a malware signature like EICAR in a .txt is
-    caught). Recursive, but skips noise/system dirs and caps total files for speed.
+    caught). Recursive, but skips noise/system dirs, de-dupes, and caps total files for
+    speed. The same engine powers both the routine scan and the (now-merged) deep scan.
     """
     folders = [Path(folder).expanduser()] if folder else _scan_folders()
     cutoff  = datetime.datetime.now() - datetime.timedelta(hours=hours_back)
     candidates, threats, looked = [], [], 0
+    seen = set()   # so the whole-home walk doesn't re-process the hotspot folders
 
     for target in folders:
         if not target.exists():
@@ -66,6 +69,9 @@ def scan_recent_files(hours_back: int = 24, folder: str = "") -> dict:
                 continue
             if any(part in _SKIP_DIRS for part in f.parts) or f.name.startswith("."):
                 continue
+            if f in seen:                # already scanned via an earlier (hotspot) folder
+                continue
+            seen.add(f)
             if _APP_DIR in f.parents:          # never scan CyberOfficer's own source
                 continue
             try:
@@ -122,13 +128,9 @@ def scan_recent_files(hours_back: int = 24, folder: str = "") -> dict:
         "threats_found": len(threats),
         "threats":       threats,
         "clean":         len(threats) == 0,
-        "summary":       f"Scanned {len(candidates)} recent file(s) across {where}. {len(threats)} threat(s).",
+        "summary":       f"Scanned {len(candidates)} file(s) across {where}. {len(threats)} threat(s).",
     }
 
-
-# ~100 years — effectively "no recency filter", so deep/USB scans cover ALL files,
-# not just recently-changed ones (the real-time watch already covers recent).
-_ALL_TIME_HOURS = 24 * 365 * 100
 
 def deep_scan_system() -> dict:
     """ON-DEMAND whole-computer scan (your home folder, all of it) — not just the

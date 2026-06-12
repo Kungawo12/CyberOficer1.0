@@ -14,24 +14,49 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 import state
+from tools.paths import resource_path, data_path
 from tools.vpn_tools import vpn_connect, vpn_disconnect, vpn_is_connected
 
 app = FastAPI(title="CyberOfficer", version="1.0.0")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+# SECURITY (found by CyberOfficer's own Code agent): this server stores API keys and triggers
+# scans. With wildcard CORS, any webpage you visit while the app runs could POST to it. We:
+#   1) restrict CORS to this app's own localhost origins (no more "*"), and
+#   2) block any cross-origin MUTATING request by its browser-set Origin header (which JS
+#      cannot forge). The dashboard sends a localhost Origin → allowed; the tray/scheduler are
+#      same-process Python (no Origin) → allowed; a malicious site sends its own Origin → 403.
+_LOCAL_ORIGINS = [f"{scheme}://{host}:{port}"
+                  for scheme, port in (("http", 8080), ("https", 8443))
+                  for host in ("localhost", "127.0.0.1")]
+app.add_middleware(CORSMiddleware, allow_origins=_LOCAL_ORIGINS,
+                   allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+
+def _is_local_origin(origin: str) -> bool:
+    return any(origin == o or origin.startswith(o) for o in
+               ("http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1"))
+
+@app.middleware("http")
+async def _block_cross_origin_mutations(request, call_next):
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        origin = request.headers.get("origin", "")
+        if origin and not _is_local_origin(origin):   # a real browser, NOT our own page
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"error": "cross-origin request blocked"}, status_code=403)
+    return await call_next(request)
 
 
 # ── Serve dashboard pages ──────────────────────────────────────────────────────
 @app.get("/", response_class=HTMLResponse)
 async def dashboard():
-    return HTMLResponse((Path(__file__).parent / "dashboard" / "index.html").read_text())
+    return HTMLResponse(resource_path("dashboard/index.html").read_text())
 
 @app.get("/posture", response_class=HTMLResponse)
 async def posture_page():
-    return HTMLResponse((Path(__file__).parent / "dashboard" / "posture.html").read_text())
+    return HTMLResponse(resource_path("dashboard/posture.html").read_text())
 
 @app.get("/analytics", response_class=HTMLResponse)
 async def analytics_page():
-    return HTMLResponse((Path(__file__).parent / "dashboard" / "analytics.html").read_text())
+    return HTMLResponse(resource_path("dashboard/analytics.html").read_text())
 
 
 # ── First-run setup (no API key yet) ───────────────────────────────────────────
@@ -43,7 +68,7 @@ SECRET_KEYS = ["ANTHROPIC_API_KEY", "VIRUSTOTAL_API_KEY", "ABUSEIPDB_API_KEY"]
 
 @app.get("/setup", response_class=HTMLResponse)
 async def setup_page():
-    return HTMLResponse((Path(__file__).parent / "dashboard" / "setup.html").read_text())
+    return HTMLResponse(resource_path("dashboard/setup.html").read_text())
 
 @app.get("/api/setup/status")
 async def setup_status():
@@ -845,7 +870,7 @@ def _delete_file_threat(threat_id: str) -> dict:
                 f.seek(0); f.write(os.urandom(min(size, 5_000_000)))
             src.unlink()
         # also remove any encrypted quarantine copy of this file
-        q_dir = Path(__file__).parent / "data" / "quarantine"
+        q_dir = data_path("quarantine")
         for q in q_dir.glob(f"*_{src.name}.enc") if q_dir.exists() else []:
             q.unlink()
         state.log(f"Permanently deleted virus: {src.name}", "ok", "file-agent")

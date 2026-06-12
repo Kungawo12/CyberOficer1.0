@@ -13,8 +13,9 @@ Every agent gets two tools automatically (injected in run_specialist):
 import sqlite3, datetime
 from pathlib import Path
 from tools import vault
+from tools.paths import data_path
 
-DB = Path("data/memory.db")
+DB = data_path("memory.db")
 
 
 def _conn():

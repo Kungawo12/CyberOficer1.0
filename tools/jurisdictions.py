@@ -12,8 +12,9 @@ that wrong, and it's their call to make).
 """
 import json
 from pathlib import Path
+from tools.paths import data_path
 
-PROFILE = Path("data/profile.json")
+PROFILE = data_path("profile.json")
 
 # Each pack: the law, how fast they must respond, who you complain to, and an
 # honest note. 'gpc' = does this place legally honor the browser opt-out signal.

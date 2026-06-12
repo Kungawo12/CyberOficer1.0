@@ -769,13 +769,10 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
   <a href="https://patientferret807.grafana.net/d/cyberofficer-cloud" target="_blank" rel="noopener" class="nav-btn" id="metricsNav" title="Open the CyberOfficer dashboard in Grafana Cloud">
     <span class="nav-dot" id="metricsDot"></span>Metrics ↗
   </a>
-  <button class="scan-btn" id="scanBtn" onclick="doScan()">
+  <button class="scan-btn" id="scanBtn" onclick="doScan()"
+          title="Full scan — email, network, AND the whole computer for malware (Downloads first, then all of home).">
     <span id="scanBtnIcon">▶</span>
     <span id="scanBtnText">SCAN NOW</span>
-  </button>
-  <button class="scan-btn" id="deepScanBtn" onclick="deepScan()"
-          title="Scan your WHOLE computer (home folder), not just Downloads. May take a minute.">
-    <span>🔎</span> <span id="deepScanText">DEEP SCAN</span>
   </button>
 </nav>
 
@@ -2085,16 +2082,8 @@ async function loadDetectorAccuracy() {
   } catch (e) { box.textContent = ''; }
 }
 
-// Deep scan — whole home folder, on demand. Runs in the background; threats appear
-// in the feed and the activity log shows progress.
-async function deepScan() {
-  if (!confirm('Deep-scan your WHOLE home folder for malware?\nThis is more thorough than the '
-             + 'real-time Downloads watch and may take a minute.')) return;
-  const t = el('deepScanText');
-  if (t) t.textContent = 'SCANNING…';
-  try { await fetch(API + '/scan/deep', { method: 'POST' }); } catch (e) {}
-  setTimeout(() => { if (t) t.textContent = 'DEEP SCAN'; poll(); }, 2000);
-}
+// (Deep scan is now merged into the regular SCAN NOW — every scan sweeps the whole
+// computer, hotspots first. The /api/scan/deep endpoint remains for the tray/back-compat.)
 
 poll();
 setInterval(poll, 8000);

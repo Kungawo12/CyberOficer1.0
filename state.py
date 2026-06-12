@@ -6,6 +6,7 @@ import threading
 import datetime
 import json
 from pathlib import Path
+from tools.paths import data_path
 
 _lock = threading.Lock()
 
@@ -122,7 +123,7 @@ def get_state_snapshot() -> dict:
 
 
 # ── Metrics history (your self-built "Datadog") ─────────────────────────────────
-METRICS_FILE = Path("data/metrics.json")
+METRICS_FILE = data_path("metrics.json")
 
 def record_metric(record: dict):
     """Append one scan's outcome to the on-disk history, for the trends page."""
@@ -150,7 +151,7 @@ def get_metrics() -> list:
 # decision (a quarantine/delete/fix waiting for your click) must not be lost if the app
 # restarts. We persist threats to disk, ENCRYPTED at rest (privacy boundary #6), and
 # reload them on startup. Best-effort: persistence must never break a scan.
-THREATS_FILE = Path("data/threats.enc")
+THREATS_FILE = data_path("threats.enc")
 
 
 def _persist_threats():

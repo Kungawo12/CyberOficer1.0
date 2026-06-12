@@ -22,6 +22,7 @@ import time
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+from tools.paths import data_dir, resource_path
 
 load_dotenv()
 
@@ -62,23 +63,71 @@ def wait_for_setup(url: str):
         time.sleep(0.5)
     print("✅  API key received — starting CyberOfficer\n")
 
-ROOT      = Path(__file__).parent
-CERT_FILE = ROOT / "localhost+1.pem"
-KEY_FILE  = ROOT / "localhost+1-key.pem"
+_CERTS = None   # memoised (cert_path, key_path) | (None, None)
+
+def _generate_self_signed(cert_path: Path, key_path: Path):
+    """Mint a 10-year self-signed cert for localhost/127.0.0.1 (local dashboard only).
+    Uses the `cryptography` lib so the packaged app needs no openssl/mkcert step."""
+    from cryptography import x509
+    from cryptography.x509.oid import NameOID
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    import datetime, ipaddress
+    key  = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
+    cert = (x509.CertificateBuilder()
+            .subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(datetime.datetime.utcnow() - datetime.timedelta(days=1))
+            .not_valid_after(datetime.datetime.utcnow() + datetime.timedelta(days=3650))
+            .add_extension(x509.SubjectAlternativeName(
+                [x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]),
+                critical=False)
+            .sign(key, hashes.SHA256()))
+    key_path.write_bytes(key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
+        serialization.NoEncryption()))
+    cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+
+def get_certs():
+    """Resolve the TLS cert/key once.
+      • Dev: use the project-root certs if present (back-compat).
+      • Packaged / fresh: generate a self-signed localhost cert into the per-user
+        data dir on first run — so the user gets HTTPS with zero manual setup.
+    Returns (cert, key) or (None, None) to fall back to plain HTTP."""
+    global _CERTS
+    if _CERTS is not None:
+        return _CERTS
+    root = resource_path()
+    dev_cert, dev_key = root / "localhost+1.pem", root / "localhost+1-key.pem"
+    if dev_cert.exists() and dev_key.exists():
+        _CERTS = (dev_cert, dev_key)
+        return _CERTS
+    cert, key = data_dir() / "localhost+1.pem", data_dir() / "localhost+1-key.pem"
+    if not (cert.exists() and key.exists()):
+        try:
+            _generate_self_signed(cert, key)
+            print("✅  Generated a local HTTPS certificate (first run)")
+        except Exception as e:
+            print(f"⚠️   No TLS cert ({e}) — using plain HTTP")
+            _CERTS = (None, None)
+            return _CERTS
+    _CERTS = (cert, key)
+    return _CERTS
 
 def resolve_server_url() -> str:
-    """HTTPS:8443 when certs exist, otherwise HTTP:8080 (matches CLAUDE.md)."""
-    if CERT_FILE.exists() and KEY_FILE.exists():
-        return "https://localhost:8443"
-    return "http://localhost:8080"
+    """HTTPS:8443 when a cert is available, otherwise HTTP:8080."""
+    cert, _ = get_certs()
+    return "https://localhost:8443" if cert else "http://localhost:8080"
 
 def start_server():
     """Start the FastAPI web server in a background thread."""
     import uvicorn
     from server import app
-    if CERT_FILE.exists() and KEY_FILE.exists():
+    cert, key = get_certs()
+    if cert:
         uvicorn.run(app, host="127.0.0.1", port=8443, log_level="error",
-                    ssl_certfile=str(CERT_FILE), ssl_keyfile=str(KEY_FILE))
+                    ssl_certfile=str(cert), ssl_keyfile=str(key))
     else:
         uvicorn.run(app, host="127.0.0.1", port=8080, log_level="error")
 
@@ -175,4 +224,8 @@ def main():
     run_tray(url)
 
 if __name__ == "__main__":
+    # MUST be first: when the frozen .exe spawns a worker, Windows re-runs this file.
+    # freeze_support() makes the child exit immediately instead of re-launching the app.
+    import multiprocessing
+    multiprocessing.freeze_support()
     main()

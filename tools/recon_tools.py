@@ -72,8 +72,9 @@ def scan_my_attack_surface() -> dict:
 
 import json
 from pathlib import Path
+from tools.paths import data_path
 
-BLOCKLIST = Path("data/blocked_ips.json")
+BLOCKLIST = data_path("blocked_ips.json")
 
 
 def blocked_ips() -> set:

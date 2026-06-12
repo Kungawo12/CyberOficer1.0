@@ -1,8 +1,8 @@
 """
 oslayer — the cross-platform "extractor".
 
-ONE entry point: oslayer.current() returns the right OS adapter (macOS / Windows /
-Linux), detected once and cached. The rest of CyberOfficer calls methods on it and
+ONE entry point: oslayer.current() returns the right OS adapter (macOS / Windows),
+detected once and cached. The rest of CyberOfficer calls methods on it and
 never thinks about which OS it's running on:
 
     from oslayer import current
@@ -25,18 +25,15 @@ def current() -> OSAdapter:
     """Return the cached adapter for the OS we're running on."""
     global _adapter
     if _adapter is None:
-        system = platform.system()       # "Darwin" | "Windows" | "Linux"
+        system = platform.system()       # "Darwin" | "Windows" (Linux unsupported)
         if system == "Darwin":
             from .macos import MacAdapter
             _adapter = MacAdapter()
         elif system == "Windows":
             from .windows import WindowsAdapter
             _adapter = WindowsAdapter()
-        elif system == "Linux":
-            from .linux import LinuxAdapter
-            _adapter = LinuxAdapter()
         else:
-            _adapter = OSAdapter()       # unknown OS → safe "unsupported" defaults
+            _adapter = OSAdapter()       # unsupported OS (incl. Linux) → safe defaults
     return _adapter
 
 

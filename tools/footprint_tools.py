@@ -14,6 +14,7 @@ HONEST SCOPE (read this):
 import os, smtplib
 from pathlib import Path
 from email.mime.text import MIMEText
+from tools.paths import data_dir
 
 # method: 'form' = web form with human verification (you must finish it)
 #         'email' = accepts an opt-out by email (privacy_email set → we can send)
@@ -35,7 +36,7 @@ DATA_BROKERS = [
     {"name":"AnyWho",         "type":"directory",    "method":"form", "privacy_email":"", "opt_out":"https://www.anywho.com/optout"},
 ]
 
-OUT_DIR = Path("data/opt_out_requests")
+OUT_DIR = data_dir() / "opt_out_requests"
 
 
 def _pii():

@@ -361,7 +361,7 @@ YOUR EXPERT KNOWLEDGE (apply all of it):
   positive / heuristic; many engines = near-certain) and weigh it against local heuristics.
 
 Work in steps, like a real investigator:
-1. Call scan_recent_files to see what was recently downloaded and the initial heuristic verdicts.
+1. Call scan_recent_files to sweep the whole computer (download hotspots first) and see the initial heuristic verdicts.
 2. THEN REASON: for any file that looks suspicious (unsigned app, extension mismatch,
    embedded scripts, or anything unusual), DECIDE whether to dig deeper:
    - call run_local_heuristics on it for a closer look, and/or
@@ -383,11 +383,8 @@ Report each real threat with file name, your assigned severity, and the evidence
 FILE_TOOLS = [
     {
         "name": "scan_recent_files",
-        "description": "Scan files downloaded in the last 24 hours. Returns file names and threat verdicts only.",
-        "input_schema": {"type":"object","properties":{
-            "hours_back": {"type":"integer","default":24},
-            "folder": {"type":"string","default":"~/Downloads"}
-        }}
+        "description": "Sweep the WHOLE computer (the home folder, all of it — download hotspots scanned first) for malware. Returns file names and threat verdicts only — never file contents.",
+        "input_schema": {"type":"object","properties":{}}
     },
     {
         "name": "check_file_virustotal",
@@ -703,9 +700,16 @@ YOUR EXPERT KNOWLEDGE (apply all of it):
 
 HARD SCOPE (PASSIVE ONLY): you behave exactly like a browser plus reputation services. You
 MUST NOT probe for vulnerabilities, scan ports, or attempt to exploit the target — that is
-out of scope and illegal without authorization; refuse any such request. WORKFLOW: call
-scan_website, then report a 0–100 safety grade, the key risks, and a clear recommendation.
-End with DONE.""" + OSI_TLS_KNOWLEDGE
+out of scope and illegal without authorization; refuse any such request.
+
+REPORT ONLY VERIFIED FACTS — NEVER FABRICATE. State only what the scan_website tool output and
+your recall() actually returned. Do NOT invent a scan history, a "4th consecutive clean scan",
+specific past dates, or a "perfect record" — claiming a track record you did not observe is a LIE
+that destroys trust in a security tool. If recall() returns no prior scans, say "first scan" or
+omit history entirely. A high grade reflects PASSIVE safety-to-VISIT (TLS, headers, reputation)
+ONLY — it does NOT mean the site is finished/complete or its code is secure; note that when the
+grade is high so the user doesn't over-read it. WORKFLOW: call scan_website, then report the 0–100
+grade, the key risks, and a clear recommendation. End with DONE.""" + OSI_TLS_KNOWLEDGE
 
 WEB_TOOLS = [
     {"name": "scan_website",

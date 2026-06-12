@@ -1,21 +1,26 @@
-anthropic>=0.29.0
-fastapi>=0.111.0
-uvicorn[standard]>=0.30.0
-python-dotenv>=1.0.0
-pystray>=0.19.5
-Pillow>=10.0.0
-plyer>=2.1.0
-watchdog>=4.0.0
-requests>=2.31.0
-msal>=1.28.0
-cryptography>=42.0.0
-keyring>=24.3.1
-msal
-google-auth-oauthlib
-google-api-python-client
-semgrep; sys_platform != "win32"   # deep SAST — Linux/macOS only (semgrep has no native Windows build); code falls back to regex when absent
-prometheus-client>=0.20.0   # /metrics endpoint for local Prometheus + Grafana (optional)
-opentelemetry-sdk>=1.27.0                    # push metrics to Grafana Cloud (no Docker)
-opentelemetry-exporter-otlp-proto-http>=1.27.0
-psutil>=5.9.0                                # DLP outbound-traffic detection + cross-platform ports
-pyinstaller>=6.0.0                           # build-time only: package into .app/.exe (see cyberofficer.spec)
+# Dependencies PINNED to exact versions (CyberOfficer's own Code agent flagged the previous
+# unpinned `>=` list as a supply-chain risk). Exact pins give reproducible builds AND let the
+# version-aware CVE check report only the CVEs that actually affect THESE versions.
+# Bump deliberately after a security review — do NOT loosen back to `>=` (that pulls unknown
+# future versions and makes CVE auditing impossible).
+anthropic==0.107.1
+fastapi==0.136.3
+uvicorn[standard]==0.49.0
+python-dotenv==1.2.2
+pystray==0.19.5
+Pillow==12.2.0
+plyer==2.1.0
+watchdog==6.0.0
+requests==2.34.2
+msal==1.37.0
+cryptography==48.0.0
+keyring==25.7.0
+google-auth-oauthlib==1.4.0
+google-api-python-client==2.197.0
+# Optional (NOT installed by default — keeps the build light): `pip install semgrep`
+# adds deep SAST to the code agent. Without it the agent auto-falls-back to regex.
+prometheus-client==0.25.0   # /metrics endpoint for local Prometheus + Grafana (optional)
+opentelemetry-sdk==1.37.0                    # push metrics to Grafana Cloud (no Docker)
+opentelemetry-exporter-otlp-proto-http==1.37.0
+psutil==7.2.2                                # DLP outbound-traffic detection + cross-platform ports
+pyinstaller==6.20.0                          # build-time only: package into .app/.exe (see cyberofficer.spec)

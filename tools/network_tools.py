@@ -1,12 +1,13 @@
 """Network Tools"""
 import subprocess, platform, re, json, time, datetime
 from pathlib import Path
+from tools.paths import data_path
 
 # ── DLP (Data Loss Prevention) — outbound-exfiltration anomaly detection ─────────
 # Cross-platform via psutil (also the Windows-port path: psutil replaces lsof/netstat).
 # Local only: learns this machine's normal outbound traffic, flags anomalies, and
 # surfaces only VERDICTS (rates/destination counts) — never traffic content (privacy #6).
-_DLP_STATE = Path("data/dlp/state.json")
+_DLP_STATE = data_path("dlp/state.json")
 
 # Ports strongly associated with malware C2 / backdoors (Metasploit default 4444,
 # elite 1337/31337, IRC botnets 6667, Tor 9001/9050). Module-level so the eval harness
