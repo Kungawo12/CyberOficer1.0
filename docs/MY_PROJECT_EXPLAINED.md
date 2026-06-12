@@ -57,7 +57,7 @@ several guards each watching a different door. One **boss** organizes them.
 | 3 | **Network Intelligence** | Internet connections | Catches sketchy connections + **data leaking out** (DLP) |
 | 4 | **Code Security** | Code you write/import | Finds bugs & security holes in code (more in §4) |
 | 5 | **Website Safety** | Any link you paste | Safety score + (planned) a full quality grade (§10) |
-| 6 | **Digital Footprint** | The internet about *you* | Finds data brokers selling your info, writes opt-out letters |
+| 6 | **Digital Footprint** | The internet about *you* | Finds data brokers with your info, **sends deletion requests & auto-confirms them** (§11) |
 | + | **Self-Pentest** | Your own computer | What an attacker would see (open ports, weak settings). Folded into the Network guard's toolkit |
 
 ### The boss: the **Reasoning Lead** 🧠
@@ -176,7 +176,7 @@ of Standards and Technology, the US standards body). Our project graded against 
 | `recon_tools.py` | Self-pentest: see your own open ports; apply hardening fixes (Tier-3) |
 | `code_tools.py` | Code scanning: regex + optional Semgrep + OSV dependency CVEs |
 | `web_tools.py` | Website safety score (look-only) + Google Safe Browsing |
-| `footprint_tools.py` | Find data brokers + **real breach check** (XposedOrNot), opt-out letters |
+| `footprint_tools.py` | Find brokers + breach check (XposedOrNot) + **send opt-outs from your inbox & auto-confirm** (§11) |
 | `osi_tools.py` | Check your computer layer-by-layer (the OSI 7-layer model) |
 | `shield_tools.py` | OS-level content filter (Cloudflare DNS + hosts file), no app install |
 | `vpn_tools.py` | Cloudflare WARP VPN — hides IP + filters adult/malware |
@@ -289,7 +289,48 @@ render it for the quality grade. One visit, two answers, and the machine stays p
 
 ---
 
-## 11. Vulnerability prioritization — the CISA traffic-light 🚦
+## 11. Digital Footprint removal — how it actually works now ✅
+
+Your info (name, address, phone) is sold by ~14 **data broker** companies. This guard
+**finds** where you're exposed and **gets you removed** — and unlike DeleteMe/Incogni,
+**your details never leave your machine.**
+
+### The one truth to remember
+**You can't *directly* delete your data** — it lives in the broker's own database, and
+nobody (not us, not Incogni) can reach in. Removal is **always a *request*.** But the law
+(your **Minnesota Consumer Data Privacy Act**) forces the broker to delete within ~45 days
+or face fines — so it's a request *with legal teeth.*
+
+### The two paths (all 14 brokers, you approve everything)
+
+**📨 Email brokers (3: MyLife, Epsilon, LexisNexis) — fully automatic:**
+1. The agent **writes** a legal deletion email (a template + your law → **no AI tokens**).
+2. You click **Approve & Send** → it sends **from your own inbox** to the broker.
+3. The broker emails back a confirmation link → the agent **reads your inbox, finds the
+   link, and clicks it** to finalize. 🔑 *This is the trick standalone tools can't do —
+   only we already have your inbox connected.*
+
+**📋 Form brokers (11: Spokeo, Whitepages… mostly CAPTCHA-gated) — assisted:**
+1. The agent **copies your info to your clipboard** and lists every broker's opt-out page.
+2. You open each, paste your info, finish the **CAPTCHA** (~10 seconds — the one thing a
+   robot can't legally beat).
+3. The same inbox trick auto-catches their confirmation emails.
+
+### Why ours is different (the privacy edge)
+To remove your data, **DeleteMe/Optery/Incogni first make you upload your whole dossier to
+*their* servers** (DeleteMe keeps it 6+ months even after you cancel). **CyberOfficer keeps
+your dossier on your machine** — the request goes *directly* to the broker (who already has
+your data anyway). Same removal, no middleman holding your identity.
+
+### Honest limits
+- Brokers **re-add you every 30–90 days** → the scheduler re-checks **monthly** and you re-do it.
+- A few brokers demand a **driver's-license photo** — even the paid services can't auto that.
+- The **fully-automatic form-filler** (an AI that beats CAPTCHAs itself) exists but bundles a
+  ~300MB browser and burns tokens — we **skipped it on purpose.** A 10-second CAPTCHA is cheaper.
+
+---
+
+## 12. Vulnerability prioritization — the CISA traffic-light 🚦
 
 (Full simple walkthrough lives in our chat, but here's the keeper.) When a scan finds 50 holes,
 the real question isn't "what's broken" — it's **"which do I fix FIRST, and how fast?"** (Like a
@@ -311,7 +352,7 @@ normal scanners can't see). Result: instead of "30 scary highs," the user gets *
 
 ---
 
-## 12. The token & cost story (IMPORTANT — read this) 💸
+## 13. The token & cost story (IMPORTANT — read this) 💸
 
 This is the one cost to watch, so here's the honest, detailed picture.
 
@@ -357,7 +398,7 @@ you control it by controlling when the app runs.
 
 ---
 
-## 13. Where I am, and where this is going
+## 14. Where I am, and where this is going
 
 ### The 3 phases
 | Phase | What | Status |
@@ -387,7 +428,7 @@ Anthropic key. No Python, no terminal. (Friends each use their own key, so it co
 1. A running **Wazuh server** (the log/forwarder is done; the server is heavy — deferred).
 2. **Security ticketing** — auto-create a ticket per incident (links to GOVERN / SOC 2).
 3. Building the **website quality scan** and the **CISA vulnerability prioritization** (both
-   designed in §10–11, not coded yet).
+   designed in §10 and §12, not coded yet). *(The footprint removal loop in §11 IS now built.)*
 4. **Code-signing certificates** — only needed for a *public* launch to remove the "Run anyway"
    warning; not needed for friends/team yet.
 

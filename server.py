@@ -730,6 +730,58 @@ async def footprint_send():
     return res
 
 
+# ── Phase 1 — email opt-out loop (draft → approve & send → auto-verify → confirm) ──
+@app.get("/api/footprint/optout/preview")
+async def footprint_optout_preview():
+    """The drafted opt-out emails for the email-method brokers (token-free). Review before sending."""
+    from tools.footprint_tools import preview_optout_emails
+    return await asyncio.to_thread(preview_optout_emails)
+
+@app.get("/api/footprint/optout/status")
+async def footprint_optout_status():
+    from tools.footprint_tools import optout_status
+    return await asyncio.to_thread(optout_status)
+
+class OptOutRequest(BaseModel):
+    broker: str = ""   # empty on /send = send to ALL email brokers
+
+@app.post("/api/footprint/optout/send")
+async def footprint_optout_send(req: OptOutRequest):
+    """TIER-3 (user-approved): send the opt-out email(s) FROM the user's own inbox to the broker(s)."""
+    from tools.footprint_tools import send_optout_email, send_all_email_optouts
+    res = await (asyncio.to_thread(send_optout_email, req.broker) if req.broker
+                 else asyncio.to_thread(send_all_email_optouts))
+    state.log(f"Footprint opt-out: {res.get('message','')}",
+              "ok" if res.get("ok") else "warn", "footprint-agent")
+    return res
+
+@app.post("/api/footprint/optout/start-forms")
+async def footprint_optout_start_forms():
+    """Phase 2: prep the CAPTCHA-gated form brokers — mark them started + return the
+    user's prefill text (the dashboard copies it to the clipboard). No data leaves here."""
+    from tools.footprint_tools import prepare_form_optouts
+    res = await asyncio.to_thread(prepare_form_optouts)
+    state.log(f"Footprint: prepared {res.get('count',0)} form opt-out(s)", "ok", "footprint-agent")
+    return res
+
+@app.post("/api/footprint/optout/check")
+async def footprint_optout_check():
+    """Scan the inbox for brokers' confirmation links (the auto-verify step). Read-only."""
+    from tools.footprint_tools import check_optout_confirmations
+    res = await asyncio.to_thread(check_optout_confirmations)
+    state.log(res.get("message", "Checked for opt-out confirmations"), "ok", "footprint-agent")
+    return res
+
+@app.post("/api/footprint/optout/confirm")
+async def footprint_optout_confirm(req: OptOutRequest):
+    """TIER-3: open the broker's confirmation link to finalize the deletion."""
+    from tools.footprint_tools import confirm_optout
+    res = await asyncio.to_thread(confirm_optout, req.broker)
+    state.log(f"Footprint confirm {req.broker}: {res.get('message','')}",
+              "ok" if res.get("ok") else "warn", "footprint-agent")
+    return res
+
+
 @app.get("/api/network")
 async def network_summary():
     """Live view of active network connections — what the Network agent sees."""

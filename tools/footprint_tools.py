@@ -11,10 +11,10 @@ HONEST SCOPE (read this):
     'method: form' broker needs you to finish a human-verification step. We give
     you the exact link and a pre-written request so it takes seconds.
 """
-import os, smtplib
+import os, smtplib, json, datetime, re
 from pathlib import Path
 from email.mime.text import MIMEText
-from tools.paths import data_dir
+from tools.paths import data_dir, data_path
 
 # method: 'form' = web form with human verification (you must finish it)
 #         'email' = accepts an opt-out by email (privacy_email set → we can send)
@@ -293,6 +293,262 @@ def send_removal_plan(to_self: bool = True) -> dict:
                 "message": f"Removal plan emailed to {email_addr}."}
     except Exception as e:
         return {"ok": False, "message": f"SMTP send failed: {e}"}
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# PHASE 1 — EMAIL OPT-OUT LOOP  (draft → approve & send → auto-verify → track)
+# Fully self-hosted: the request goes FROM the user's own inbox TO the broker; the
+# identity dossier never leaves this machine. Sending is a TIER-3 (user-approved) act.
+# ═══════════════════════════════════════════════════════════════════════════════
+
+STATUS_FILE = data_path("footprint_status.json")   # per-broker opt-out status (local)
+
+
+def _load_status() -> dict:
+    try:
+        return json.loads(STATUS_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def _set_status(broker: str, **fields):
+    d = _load_status()
+    rec = d.get(broker, {})
+    rec.update(fields)
+    d[broker] = rec
+    try:
+        STATUS_FILE.write_text(json.dumps(d, indent=2))
+    except Exception:
+        pass
+
+
+def optout_status() -> dict:
+    """Per-broker opt-out status (drafted/sent/awaiting_confirm/confirmed) for the dashboard."""
+    return _load_status()
+
+
+def email_optout_brokers() -> list:
+    """The brokers that accept an opt-out BY EMAIL (they publish a privacy address)."""
+    return [b for b in DATA_BROKERS if b.get("method") == "email" and b.get("privacy_email")]
+
+
+def _optout_email(broker: dict, name: str, email: str, address: str, law: dict) -> dict:
+    """Build (NOT send) the opt-out email TO one broker — a legal deletion request from
+    the user, citing their law. Pure template → costs no AI tokens."""
+    law_name  = law.get("law", "applicable data-protection law")
+    deadline  = law.get("deadline_days", 30)
+    regulator = law.get("regulator", "the relevant data-protection authority")
+    addr_line = f"  Address: {address}\n" if address else ""
+    subject = f"Data Deletion Request — {law_name}"
+    body = f"""To the Privacy Team at {broker['name']},
+
+I am {name}, and I am exercising my right to deletion/erasure of all personal
+information you hold about me, under {law_name} (and any other applicable privacy law).
+
+Information to locate my record:
+  Full name: {name}
+  Email: {email}
+{addr_line}
+Within {deadline} days, please:
+  1. Delete all personal information associated with me.
+  2. Stop selling or sharing it, and do not re-add it.
+  3. Forward this request to any third parties you shared my data with.
+  4. Confirm in writing once completed.
+
+If this request is not honored, I will file a complaint with {regulator}.
+I am also signaling my opt-out preference (Global Privacy Control).
+
+Regards,
+{name}
+{email}
+"""
+    return {"to": broker.get("privacy_email", ""), "subject": subject, "body": body}
+
+
+def preview_optout_emails() -> dict:
+    """Draft the opt-out emails for all email-method brokers WITHOUT sending — the
+    dashboard shows these for the user's approval. Token-free."""
+    from tools.jurisdictions import find_applicable_law
+    p = _pii()
+    law = find_applicable_law()
+    status = _load_status()
+    items = []
+    for b in email_optout_brokers():
+        em = _optout_email(b, p["name"] or "Your Name", p["email"] or "your@email.com", p["address"], law)
+        items.append({"broker": b["name"], "status": status.get(b["name"], {}).get("status", "drafted"), **em})
+    return {"count": len(items), "emails": items, "law": law.get("law", ""),
+            "ready": bool(p["name"] and p["email"])}
+
+
+def _smtp_send(to_addr: str, subject: str, body: str) -> dict:
+    """Send an email FROM the user's own account via SMTP (broker opt-outs use this)."""
+    from tools.secrets import get_secret
+    email_addr = (get_secret("IMAP_EMAIL") or "").strip()
+    password   = (get_secret("IMAP_PASSWORD") or "").strip()
+    if not email_addr or not password:
+        return {"ok": False, "message": "Connect your email first (run setup_email.py)."}
+    domain = email_addr.split("@")[-1].lower()
+    smtp_host = {"gmail.com": "smtp.gmail.com", "yahoo.com": "smtp.mail.yahoo.com",
+                 "outlook.com": "smtp.office365.com", "hotmail.com": "smtp.office365.com"}.get(
+                    domain, os.getenv("SMTP_HOST", ""))
+    if not smtp_host:
+        return {"ok": False, "message": f"Unknown SMTP host for {domain}; set SMTP_HOST in .env."}
+    msg = MIMEText(body)
+    msg["Subject"] = subject
+    msg["From"] = email_addr
+    msg["To"] = to_addr
+    try:
+        with smtplib.SMTP(smtp_host, 587, timeout=15) as s:
+            s.starttls()
+            s.login(email_addr, password)
+            s.send_message(msg)
+        return {"ok": True, "from": email_addr}
+    except Exception as e:
+        return {"ok": False, "message": f"SMTP send failed: {e}"}
+
+
+def send_optout_email(broker_name: str) -> dict:
+    """TIER-3: send the opt-out email to ONE email-method broker, from the user's own
+    inbox. Only ever called from an explicit user click — never autonomously."""
+    from tools.jurisdictions import find_applicable_law
+    b = next((x for x in DATA_BROKERS if x["name"].lower() == broker_name.lower()), None)
+    if not b:
+        return {"ok": False, "message": f"Unknown broker '{broker_name}'."}
+    if b.get("method") != "email" or not b.get("privacy_email"):
+        return {"ok": False, "message": f"{b['name']} needs its web form (no email opt-out): {b['opt_out']}"}
+    p = _pii()
+    if not p["name"] or not p["email"]:
+        return {"ok": False, "message": "Set YOUR_FULL_NAME and SCAN_EMAIL first."}
+    law = find_applicable_law()
+    em = _optout_email(b, p["name"], p["email"], p["address"], law)
+    res = _smtp_send(em["to"], em["subject"], em["body"])
+    if res.get("ok"):
+        _set_status(b["name"], status="sent", sent_to=em["to"],
+                    sent_at=datetime.datetime.now().isoformat())
+        return {"ok": True, "broker": b["name"], "sent_to": em["to"],
+                "message": f"Opt-out emailed to {b['name']} ({em['to']}) from your inbox."}
+    _set_status(b["name"], status="send_failed")
+    return {"ok": False, "broker": b["name"], "message": res.get("message", "Send failed.")}
+
+
+def send_all_email_optouts() -> dict:
+    """TIER-3: send opt-out emails to ALL email-method brokers (user-approved batch)."""
+    results = [send_optout_email(b["name"]) for b in email_optout_brokers()]
+    sent = [r for r in results if r.get("ok")]
+    return {"ok": True, "sent": len(sent), "total": len(results), "results": results,
+            "message": f"Sent {len(sent)} of {len(results)} email opt-outs from your inbox."}
+
+
+# ── Phase 2 — assisted form opt-outs (human does the CAPTCHA; agent does the rest) ──
+def form_optout_brokers() -> list:
+    """Brokers whose opt-out is a WEB FORM (no email address) — most are CAPTCHA-gated."""
+    return [b for b in DATA_BROKERS if b.get("method") != "email"]
+
+
+def _broker_domain(b: dict) -> str:
+    """Domain a broker's confirmation email arrives from (privacy email, else the opt-out URL host)."""
+    if b.get("privacy_email"):
+        return b["privacy_email"].split("@")[-1].lower()
+    from urllib.parse import urlparse
+    host = (urlparse(b.get("opt_out", "")).hostname or "").lower()
+    return host[4:] if host.startswith("www.") else host
+
+
+def prepare_form_optouts() -> dict:
+    """Mark every form broker 'form_started' and return the user's prefill text + each
+    broker's opt-out URL. The dashboard copies the info to the clipboard so the user
+    fills each form in seconds; we then auto-catch the confirmation emails (Phase 1 loop)."""
+    p = _pii()
+    for b in form_optout_brokers():
+        _set_status(b["name"], status="form_started", started_at=datetime.datetime.now().isoformat())
+    prefill = f"Name: {p['name']}\nEmail: {p['email']}" + (f"\nAddress: {p['address']}" if p['address'] else "")
+    return {"count": len(form_optout_brokers()),
+            "brokers": [{"name": b["name"], "url": b["opt_out"]} for b in form_optout_brokers()],
+            "prefill": prefill, "ready": bool(p["name"] and p["email"])}
+
+
+def _email_text(msg) -> str:
+    """Best-effort plain text from an email.message (walk multipart)."""
+    try:
+        if msg.is_multipart():
+            for part in msg.walk():
+                if part.get_content_type() in ("text/plain", "text/html"):
+                    return part.get_payload(decode=True).decode(errors="replace")
+            return ""
+        return msg.get_payload(decode=True).decode(errors="replace")
+    except Exception:
+        return ""
+
+
+def check_optout_confirmations() -> dict:
+    """Scan the user's OWN inbox for confirmation emails from brokers we emailed, and
+    extract the confirmation link — the step standalone tools can't do. Read-only."""
+    import imaplib, email as emaillib
+    from tools.secrets import get_secret
+    email_addr = (get_secret("IMAP_EMAIL") or "").strip()
+    password   = (get_secret("IMAP_PASSWORD") or "").strip()
+    if not email_addr or not password:
+        return {"ok": False, "message": "Connect your email first."}
+    status = _load_status()
+    # Watch BOTH: email brokers we sent to, AND form brokers the user has started.
+    domains = {}
+    for b in DATA_BROKERS:
+        st = status.get(b["name"], {}).get("status")
+        if st in ("sent", "form_started", "awaiting_confirm"):
+            dom = _broker_domain(b)
+            if dom:
+                domains[dom] = b["name"]
+    if not domains:
+        return {"ok": True, "found": [], "message": "Nothing is awaiting confirmation yet (send/start opt-outs first)."}
+    host = {"gmail.com": "imap.gmail.com", "yahoo.com": "imap.mail.yahoo.com",
+            "outlook.com": "outlook.office365.com", "hotmail.com": "outlook.office365.com"}.get(
+            email_addr.split("@")[-1].lower(), os.getenv("IMAP_HOST", ""))
+    if not host:
+        return {"ok": False, "message": "Unknown IMAP host; set IMAP_HOST in .env."}
+    found = []
+    try:
+        M = imaplib.IMAP4_SSL(host)
+        M.login(email_addr, password)
+        M.select("INBOX")
+        for dom, bname in domains.items():
+            typ, data = M.search(None, f'(FROM "{dom}")')
+            ids = (data[0].split() if data and data[0] else [])[-5:]
+            for i in ids:
+                typ, msgd = M.fetch(i, "(RFC822)")
+                if not msgd or not msgd[0]:
+                    continue
+                msg = emaillib.message_from_bytes(msgd[0][1])
+                text = _email_text(msg)
+                links = re.findall(r'https?://[^\s"\'<>)]+', text)
+                conf = [l for l in links if re.search(r'confirm|verif|opt.?out|remov|unsub|delet', l, re.I)]
+                if conf:
+                    found.append({"broker": bname, "from": dom, "link": conf[0]})
+                    _set_status(bname, status="awaiting_confirm", confirm_link=conf[0])
+        M.logout()
+    except Exception as e:
+        return {"ok": False, "message": f"Inbox check failed: {e}"}
+    return {"ok": True, "found": found,
+            "message": (f"{len(found)} confirmation link(s) found — review and confirm."
+                        if found else "No confirmation emails found yet (brokers can take a day or two).")}
+
+
+def confirm_optout(broker_name: str) -> dict:
+    """TIER-3: open the confirmation link a broker emailed, finalizing the deletion."""
+    import requests
+    rec = _load_status().get(broker_name, {})
+    link = rec.get("confirm_link")
+    if not link:
+        return {"ok": False, "message": f"No confirmation link captured for {broker_name} yet (run a confirmation check first)."}
+    try:
+        r = requests.get(link, timeout=15, headers={"User-Agent": "Mozilla/5.0 (CyberOfficer)"})
+        ok = r.status_code < 400
+        _set_status(broker_name, status="confirmed" if ok else "confirm_failed",
+                    confirmed_at=datetime.datetime.now().isoformat())
+        return {"ok": ok, "broker": broker_name, "http": r.status_code,
+                "message": (f"Confirmation opened (HTTP {r.status_code}) — {broker_name} deletion confirmed."
+                            if ok else f"Confirmation link returned HTTP {r.status_code}.")}
+    except Exception as e:
+        return {"ok": False, "message": f"Could not open the confirmation link: {e}"}
 
 
 # ── Backwards-compatible aliases (older code calls these names) ─────────────────

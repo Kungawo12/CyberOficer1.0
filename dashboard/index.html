@@ -1031,6 +1031,19 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
           <button class="fp-scan-btn" id="fpSendBtn" onclick="doSendPlan()">
             📧 Email me my removal plan
           </button>
+          <button class="fp-scan-btn" id="fpOptoutBtn" onclick="sendOptOuts()"
+                  title="Draft + send a legal deletion email FROM YOUR OWN inbox to the brokers that accept email opt-out. You review and approve first.">
+            📨 Send opt-out emails (review &amp; send)
+          </button>
+          <button class="fp-scan-btn" id="fpFormBtn" onclick="startFormOptouts()"
+                  title="Copy your info + list the web-form brokers. You fill each form + CAPTCHA (seconds); we catch the confirmations automatically.">
+            📋 Form opt-outs (copy my info)
+          </button>
+          <button class="fp-scan-btn" id="fpConfirmBtn" onclick="checkConfirmations()"
+                  title="Scan your inbox for the brokers' confirmation links and finalize the deletions.">
+            🔄 Check for confirmation links
+          </button>
+          <div id="fpFormList" style="margin-top:8px"></div>
         </div>
       </div>
 
@@ -1694,6 +1707,79 @@ async function doSendPlan() {
   try { res = await (await fetch(API + '/footprint/send', {method:'POST'})).json(); } catch(e) {}
   btn.textContent = res.ok ? '✅ Sent to your inbox' : ('⚠ ' + (res.message || 'Failed'));
   setTimeout(() => { btn.disabled = false; btn.textContent = '📧 Email me my removal plan'; }, 4000);
+}
+
+// ── FOOTPRINT Phase 1: review → approve & send opt-out emails to brokers (Tier-3) ──
+async function sendOptOuts() {
+  const btn = el('fpOptoutBtn'); const label = '📨 Send opt-out emails (review & send)';
+  btn.disabled = true; btn.textContent = '📨 Loading drafts…';
+  let pv = {};
+  try { pv = await (await fetch(API + '/footprint/optout/preview')).json(); } catch(e) {}
+  if (!pv.emails || !pv.emails.length) {
+    btn.textContent = '⚠ Set your name/email first';
+    setTimeout(() => { btn.disabled = false; btn.textContent = label; }, 4000); return;
+  }
+  const list = pv.emails.map(e => '• ' + e.broker + '  →  ' + e.to).join('\n');
+  const ok = confirm('CyberOfficer will send these data-deletion emails FROM YOUR OWN inbox:\n\n'
+                   + list + '\n\nCiting: ' + (pv.law || '') + '\n\nSend now?');
+  if (!ok) { btn.disabled = false; btn.textContent = label; return; }
+  btn.textContent = '📨 Sending…';
+  let res = {};
+  try {
+    res = await (await fetch(API + '/footprint/optout/send', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({broker: ''})
+    })).json();
+  } catch(e) {}
+  btn.textContent = res.ok ? ('✅ ' + (res.message || 'Sent')) : ('⚠ ' + (res.message || 'Failed'));
+  setTimeout(() => { btn.disabled = false; btn.textContent = label; poll(); }, 5000);
+}
+
+// ── FOOTPRINT Phase 2: copy info + list the CAPTCHA-gated form brokers ───────────
+async function startFormOptouts() {
+  const btn = el('fpFormBtn'); const label = '📋 Form opt-outs (copy my info)';
+  btn.disabled = true; btn.textContent = '📋 Preparing…';
+  let r = {};
+  try { r = await (await fetch(API + '/footprint/optout/start-forms', {method: 'POST'})).json(); } catch(e) {}
+  if (!r.brokers || !r.brokers.length) {
+    btn.textContent = '⚠ Set your name/email first';
+    setTimeout(() => { btn.disabled = false; btn.textContent = label; }, 4000); return;
+  }
+  try { await navigator.clipboard.writeText(r.prefill); } catch(e) {}
+  const links = r.brokers.map(b =>
+    '<a href="' + esc(b.url) + '" target="_blank" rel="noopener" '
+    + 'style="display:block;font-size:11px;color:var(--blue);padding:2px 0">🔗 ' + esc(b.name) + '</a>'
+  ).join('');
+  el('fpFormList').innerHTML =
+    '<div style="font-size:11px;color:var(--muted);margin-bottom:4px">✅ Your info is copied to the clipboard. '
+    + 'Open each broker, search your name, submit the removal (paste your info if asked), finish the CAPTCHA. '
+    + 'Then click <b>Check for confirmation links</b> and we finalize them from your inbox.</div>' + links;
+  btn.textContent = '✅ Info copied — work the list';
+  setTimeout(() => { btn.disabled = false; btn.textContent = label; poll(); }, 4000);
+}
+
+async function checkConfirmations() {
+  const btn = el('fpConfirmBtn'); const label = '🔄 Check for confirmation links';
+  btn.disabled = true; btn.textContent = '🔄 Checking inbox…';
+  let res = {};
+  try { res = await (await fetch(API + '/footprint/optout/check', {method: 'POST'})).json(); } catch(e) {}
+  if (res.found && res.found.length) {
+    const ok = confirm(res.found.length + ' confirmation link(s) found:\n\n'
+             + res.found.map(f => '• ' + f.broker).join('\n')
+             + '\n\nOpen them to finalize the deletions?');
+    if (ok) {
+      for (const f of res.found) {
+        try {
+          await fetch(API + '/footprint/optout/confirm', {
+            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({broker: f.broker})
+          });
+        } catch(e) {}
+      }
+      btn.textContent = '✅ Confirmed';
+    } else { btn.textContent = label; }
+  } else {
+    btn.textContent = '🔄 ' + (res.message || 'None yet');
+  }
+  setTimeout(() => { btn.disabled = false; btn.textContent = label; poll(); }, 5000);
 }
 
 // ── NETWORK: live connections ────────────────────────────────────────────────

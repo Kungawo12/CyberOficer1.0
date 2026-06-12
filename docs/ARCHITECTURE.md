@@ -610,6 +610,13 @@ per-broker status (`exposed`/`blocked`/`clear`/`manual`) plus the breach list. I
 bypass CAPTCHA/anti-bot walls — blocked sites are reported honestly, not faked.
 `draft_optout_requests` (one law-citing `.txt` per broker into `data/opt_out_requests/`) ·
 `send_removal_plan` (Tier-3: emails the plan to the user's **own** inbox via SMTP).
+**The opt-out removal loop:** `send_optout_email` / `send_all_email_optouts` (Tier-3 — send a
+law-citing deletion request **from the user's own inbox** to the email-method brokers) ·
+`prepare_form_optouts` (Phase 2 — returns prefill text + the form brokers' opt-out URLs for the
+assisted, user-driven CAPTCHA flow) · `check_optout_confirmations` (reads the user's inbox for
+brokers' confirmation links — the step standalone tools can't do) · `confirm_optout` (Tier-3:
+opens the confirmation link to finalize). Per-broker status is tracked in
+`data/footprint_status.json`. Endpoints live under `/api/footprint/optout/`.
 
 ### `tools/vpn_tools.py` / `tools/shield_tools.py`
 `vpn_connect` / `vpn_disconnect` / `vpn_is_connected` (Cloudflare WARP; `dns families full`
