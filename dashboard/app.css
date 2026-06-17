@@ -832,3 +832,96 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
 
 /* ── Soften NIST top-borders (informative, not loud) ───────────────────────── */
 .nist-card { border-top-width: 2px; }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   POLISH v3 — restraint, elevation, unified components, spacing rhythm.
+   Goal: enterprise-grade calm. Decorative color removed; color = meaning only.
+   ════════════════════════════════════════════════════════════════════════════ */
+
+/* ── Rhythm: a touch more breathing room ───────────────────────────────────── */
+.page { padding: 24px 28px; max-width: 1500px; }
+.kpi-row { gap: 14px; margin-bottom: 18px; }
+body { font-size: 13.5px; }
+
+/* ── Cards / panels: subtle elevation, soft border, consistent 12px radius ─── */
+.panel {
+  background: var(--bg1); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.20);
+}
+.panel-head { padding: 13px 18px; }
+.pill {
+  border-radius: 6px; font-family: var(--sans); font-weight: 600;
+  font-size: 10px; letter-spacing: .03em;
+}
+
+/* ── KPI cards: NEUTRAL by default (no decorative top-bars / colors) ────────── */
+.kpi-card {
+  background: var(--bg1); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.20);
+  transition: border-color .15s, transform .15s;
+}
+.kpi-card::before { display: none !important; }          /* kill the decorative top accent */
+.kpi-card:hover { border-color: var(--border2); transform: translateY(-1px); }
+.kpi-label { margin-bottom: 9px; }
+.kpi-value {
+  font-family: var(--sans); font-size: 30px; font-weight: 700; letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums; color: var(--text); margin-bottom: 5px;
+}
+.kpi-value.green, .kpi-value.amber, .kpi-value.blue { color: var(--text); }  /* neutralize */
+.kpi-value.red { color: var(--red); }                                       /* keep meaning */
+.kpi-sub { font-size: 11.5px; color: var(--muted); }
+
+/* ── Unified buttons ───────────────────────────────────────────────────────── */
+.tool-btn {
+  font-family: var(--sans); font-size: 12px; font-weight: 600;
+  padding: 8px 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--border2); background: var(--bg3); color: var(--text);
+  transition: background .15s, border-color .15s;
+}
+.tool-btn:hover { background: var(--bg4); border-color: var(--dim); }
+
+/* full-width action buttons (privacy / footprint) → clean list rows */
+.fp-scan-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 11px 14px; margin-top: 8px; border-radius: 9px;
+  border: 1px solid var(--border2); background: var(--bg2); color: var(--text);
+  font-family: var(--sans); font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.fp-scan-btn:hover { background: var(--bg3); border-color: var(--dim); }
+.fp-scan-btn .ico { width: 16px; height: 16px; color: var(--muted); flex-shrink: 0; }
+
+/* ── Unified inputs / selects / textarea ───────────────────────────────────── */
+.tool-input, .tool-select, .tool-textarea {
+  background: var(--bg3); border: 1px solid var(--border2); border-radius: 8px;
+  color: var(--text); font-family: var(--sans); font-size: 13px; padding: 8px 11px;
+}
+.tool-textarea { font-family: var(--mono); font-size: 12px; }
+.tool-input:focus, .tool-select:focus, .tool-textarea:focus {
+  outline: none; border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-weak);
+}
+
+/* ── Agent tiles: card hover, softer icon chips ────────────────────────────── */
+.agent-cell { background: var(--bg1); transition: background .15s; }
+.agent-cell:hover { background: var(--bg2); }
+.agent-icon { border-radius: 11px; background: var(--bg3); }
+.agent-name { font-weight: 600; }
+.agent-status { letter-spacing: .03em; }
+
+/* ── Severity chip (icon + TEXT label + color — WCAG redundant encoding) ────── */
+.sev-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px;
+  font-family: var(--sans); font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+}
+.sev-chip.critical { color: #fff;     background: var(--red); }
+.sev-chip.high     { color: #2a1606;  background: var(--orange); }
+.sev-chip.medium   { color: #241c04;  background: var(--amber); }
+.sev-chip.low      { color: var(--text); background: var(--bg4); }
+
+/* ── System status pill in topbar: calmer ──────────────────────────────────── */
+.system-status { font-family: var(--sans); font-weight: 600; font-size: 11px; letter-spacing: .01em; }
+.top-stat-label { font-family: var(--sans); }
+
+/* calmer button casing (sentence case, not shouty uppercase) */
+.tool-btn, .action-btn, .fp-scan-btn, .loc-btn { text-transform: none; letter-spacing: 0; }
+.fp-scan-btn { font-weight: 500; }

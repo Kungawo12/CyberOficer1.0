@@ -32,7 +32,7 @@
 <div class="scan-overlay" id="reasonOverlay" onclick="if(event.target===this)closeReasoning()">
   <div class="scan-modal" style="width:680px;max-height:82vh;overflow-y:auto">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
-      <div class="scan-modal-title" style="margin:0">🧠 Reasoning Lead — how it thinks</div>
+      <div class="scan-modal-title" style="margin:0">Reasoning Lead — how it thinks</div>
       <button class="tool-btn" onclick="closeReasoning()">✕ Close</button>
     </div>
     <div id="reasonBody"></div>
@@ -42,7 +42,7 @@
 <!-- SCAN OVERLAY -->
 <div class="scan-overlay" id="scanOverlay">
   <div class="scan-modal">
-    <div class="scan-modal-title">🔍 Security scan in progress</div>
+    <div class="scan-modal-title">Security scan in progress</div>
 
     <div class="agent-progress">
       <div class="ap-header">
@@ -409,22 +409,22 @@
             <div class="tool-note" id="fpLawNote">Pick your location so the agent cites the right law.</div>
           </div>
           <button class="fp-scan-btn" onclick="doScan('footprint')">
-            🔍 Run footprint scan
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-search"/></svg>Run footprint scan
           </button>
           <button class="fp-scan-btn" id="fpSendBtn" onclick="doSendPlan()">
-            📧 Email me my removal plan
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-mail"/></svg>Email me my removal plan
           </button>
           <button class="fp-scan-btn" id="fpOptoutBtn" onclick="sendOptOuts()"
                   title="Draft + send a legal deletion email FROM YOUR OWN inbox to the brokers that accept email opt-out. You review and approve first.">
-            📨 Send opt-out emails (review &amp; send)
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-mail"/></svg>Send opt-out emails (review &amp; send)
           </button>
           <button class="fp-scan-btn" id="fpFormBtn" onclick="startFormOptouts()"
                   title="Copy your info + list the web-form brokers. You fill each form + CAPTCHA (seconds); we catch the confirmations automatically.">
-            📋 Form opt-outs (copy my info)
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-file"/></svg>Form opt-outs (copy my info)
           </button>
           <button class="fp-scan-btn" id="fpConfirmBtn" onclick="checkConfirmations()"
                   title="Scan your inbox for the brokers' confirmation links and finalize the deletions.">
-            🔄 Check for confirmation links
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-radar"/></svg>Check for confirmation links
           </button>
           <div id="fpFormList" style="margin-top:8px"></div>
         </div>
@@ -752,7 +752,7 @@ function renderThreats(threats, d) {
   const s = d.stats || {};
 
   if (!hasScan) {
-    feed.innerHTML = `<div class="empty-state"><div class="empty-icon">🛡️</div>
+    feed.innerHTML = `<div class="empty-state"><div class="empty-icon"><svg class="ico" style="width:38px;height:38px;margin:0 auto;opacity:.5" viewBox="0 0 24 24"><use href="#i-shield"/></svg></div>
       <div class="empty-title">Not yet scanned</div>
       <div class="empty-sub">The first scan runs automatically in a few seconds…</div></div>`;
     return;
@@ -761,11 +761,11 @@ function renderThreats(threats, d) {
   // ALWAYS show every agent's section — even when clean — so you can SEE each
   // agent ran and what it found. Email/Files also show how many were scanned.
   const CATS = [
-    {key:'email',     label:'📧 Email',      note: s.emails_scanned ? s.emails_scanned + ' scanned' : ''},
-    {key:'file',      label:'📁 Files',      note: s.files_scanned  ? s.files_scanned  + ' checked' : ''},
-    {key:'network',   label:'🌐 Network',    note: ''},
-    {key:'website',   label:'🔎 Web safety', note: ''},
-    {key:'footprint', label:'🪪 Footprint',  note: ''},
+    {key:'email',     label:'Email',      note: s.emails_scanned ? s.emails_scanned + ' scanned' : ''},
+    {key:'file',      label:'Files',      note: s.files_scanned  ? s.files_scanned  + ' checked' : ''},
+    {key:'network',   label:'Network',    note: ''},
+    {key:'website',   label:'Web safety', note: ''},
+    {key:'footprint', label:'Footprint',  note: ''},
   ];
   const groups = {};
   threats.forEach(t => { (groups[t.category] = groups[t.category] || []).push(t); });
@@ -1092,7 +1092,7 @@ async function doSendPlan() {
   let res = {};
   try { res = await (await fetch(API + '/footprint/send', {method:'POST'})).json(); } catch(e) {}
   btn.textContent = res.ok ? '✅ Sent to your inbox' : ('⚠ ' + (res.message || 'Failed'));
-  setTimeout(() => { btn.disabled = false; btn.textContent = '📧 Email me my removal plan'; }, 4000);
+  setTimeout(() => { btn.disabled = false; btn.textContent = '<svg class="ico" viewBox="0 0 24 24"><use href="#i-mail"/></svg>Email me my removal plan'; }, 4000);
 }
 
 // ── FOOTPRINT Phase 1: review → approve & send opt-out emails to brokers (Tier-3) ──
@@ -1122,7 +1122,7 @@ async function sendOptOuts() {
 
 // ── FOOTPRINT Phase 2: copy info + list the CAPTCHA-gated form brokers ───────────
 async function startFormOptouts() {
-  const btn = el('fpFormBtn'); const label = '📋 Form opt-outs (copy my info)';
+  const btn = el('fpFormBtn'); const label = '<svg class="ico" viewBox="0 0 24 24"><use href="#i-file"/></svg>Form opt-outs (copy my info)';
   btn.disabled = true; btn.textContent = '📋 Preparing…';
   let r = {};
   try { r = await (await fetch(API + '/footprint/optout/start-forms', {method: 'POST'})).json(); } catch(e) {}
@@ -1144,7 +1144,7 @@ async function startFormOptouts() {
 }
 
 async function checkConfirmations() {
-  const btn = el('fpConfirmBtn'); const label = '🔄 Check for confirmation links';
+  const btn = el('fpConfirmBtn'); const label = '<svg class="ico" viewBox="0 0 24 24"><use href="#i-radar"/></svg>Check for confirmation links';
   btn.disabled = true; btn.textContent = '🔄 Checking inbox…';
   let res = {};
   try { res = await (await fetch(API + '/footprint/optout/check', {method: 'POST'})).json(); } catch(e) {}
