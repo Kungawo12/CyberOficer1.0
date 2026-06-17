@@ -4,8 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CyberOfficer</title>
+<script>/* set theme before first paint to avoid a flash; default = light (research: don't force dark) */
+(function(){var t=localStorage.getItem('co-theme')||'light';document.documentElement.setAttribute('data-theme',t);})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -26,6 +29,8 @@
 <symbol id="i-code" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.3-4.3"/></symbol>
 <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M4.5 12h-2M21.5 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4 4.2 19.8M19.8 4.2l-1.4 1.4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 7 7 0 1 0 20 14.5z"/></symbol>
 </defs></svg>
 
 <!-- REASONING LEAD POPUP — what the brain looked at + how it reasoned -->
@@ -98,11 +103,17 @@
     </nav>
 
     <div class="sidebar-foot">
-      <button class="nav-item ghost" id="reasonNavBtn" onclick="openReasoning()" title="AI Reasoning Lead — correlated cross-layer verdict">
-        <span class="nav-dot" id="reasonNavDot"></span>Reasoning Lead
+      <button class="nav-item ghost" id="advToggleBtn" onclick="toggleAdvanced()" title="Show the technical details (for experts)">
+        <span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-radar"/></svg></span><span id="advToggleLabel">Advanced view</span>
       </button>
-      <a href="https://patientferret807.grafana.net/d/cyberofficer-cloud" target="_blank" rel="noopener" class="nav-item ghost" id="metricsNav" title="Open the CyberOfficer dashboard in Grafana Cloud">
-        <span class="nav-dot" id="metricsDot"></span>Metrics ↗
+      <button class="nav-item ghost" id="themeToggleBtn" onclick="toggleTheme()" title="Switch between light and dark">
+        <span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use id="themeIcon" href="#i-moon"/></svg></span><span id="themeLabel">Dark mode</span>
+      </button>
+      <button class="nav-item ghost" id="reasonNavBtn" onclick="openReasoning()" title="See how the AI reasoned about your security">
+        <span class="nav-dot" id="reasonNavDot"></span>How it thinks
+      </button>
+      <a href="https://patientferret807.grafana.net/d/cyberofficer-cloud" target="_blank" rel="noopener" class="nav-item ghost" id="metricsNav" title="Open the live metrics dashboard">
+        <span class="nav-dot" id="metricsDot"></span>Live metrics ↗
       </a>
     </div>
   </aside>
@@ -1604,6 +1615,36 @@ function applyView(){
 }
 window.addEventListener('hashchange', applyView);
 applyView();
+
+// ── THEME TOGGLE (light default + dark; research: don't force dark) ──────────
+function syncThemeLabel(){
+  var dark=document.documentElement.getAttribute('data-theme')==='dark';
+  var lbl=document.getElementById('themeLabel'); if(lbl) lbl.textContent=dark?'Light mode':'Dark mode';
+  var ic=document.getElementById('themeIcon'); if(ic) ic.setAttribute('href',dark?'#i-sun':'#i-moon');
+}
+function toggleTheme(){
+  var cur=document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light';
+  var next=cur==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',next);
+  try{localStorage.setItem('co-theme',next);}catch(e){}
+  syncThemeLabel();
+}
+syncThemeLabel();
+
+// ── ADVANCED TOGGLE (progressive disclosure of technical content) ───────────
+function syncAdvLabel(){
+  var on=document.body.getAttribute('data-adv')==='1';
+  var lbl=document.getElementById('advToggleLabel'); if(lbl) lbl.textContent=on?'Simple view':'Advanced view';
+  var b=document.getElementById('advToggleBtn'); if(b) b.classList.toggle('active',on);
+}
+function toggleAdvanced(){
+  var on=document.body.getAttribute('data-adv')==='1';
+  document.body.setAttribute('data-adv',on?'0':'1');
+  try{localStorage.setItem('co-adv',on?'0':'1');}catch(e){}
+  syncAdvLabel();
+}
+try{if(localStorage.getItem('co-adv')==='1')document.body.setAttribute('data-adv','1');}catch(e){}
+syncAdvLabel();
 
 // ── POSTURE HERO + TREND (the "you are protected" signal) ───────────────────
 let trendChartInst = null;

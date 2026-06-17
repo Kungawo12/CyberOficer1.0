@@ -1104,3 +1104,47 @@ body { font-size: 14.5px; }
 /* keep mono ONLY where it's genuine data */
 .log-row, .log-time, .log-agent, .log-msg,
 .net-ip, .net-num, .ap-detail, .ap-status, .tool-textarea { font-family: var(--mono); }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   THEME SYSTEM — light default (+ dark toggle). Research: don't force dark on a
+   general audience (halation for ~⅓ w/ astigmatism; preference splits in thirds).
+   Token sets are theme-scoped; the <head> script always sets data-theme.
+   ════════════════════════════════════════════════════════════════════════════ */
+html[data-theme="light"] {
+  --bg:  #eef1f6; --bg1: #ffffff; --bg2: #f6f8fb; --bg3: #eef2f7; --bg4: #e3e8f1;
+  --border:  rgba(28,45,80,.11);
+  --border2: rgba(28,45,80,.17);
+  --text:  #18223a; --muted: #5a6781; --dim: #9aa6ba; --title: #2e3b52;
+  --accent: #0d92a4; --accent-weak: rgba(13,146,164,.10); --accent-line: rgba(13,146,164,.28);
+  --green: #0a9e6e; --red: #d83440; --orange: #e07b1f; --amber: #b87d10; --blue: #2f7ad6; --purple: #7b5cf0;
+}
+html[data-theme="dark"] {
+  --bg:  #0e1218; --bg1: #171c24; --bg2: #1d242e; --bg3: #232b37; --bg4: #2d3742;
+  --border:  rgba(150,175,210,.12);
+  --border2: rgba(150,175,210,.20);
+  --text:  #eef2f8; --muted: #9aa7bc; --dim: #3b4a5e; --title: #b3c0d4;
+  --accent: #2bb8c9; --accent-weak: rgba(43,184,201,.13); --accent-line: rgba(43,184,201,.34);
+  --green: #00d68f; --red: #ff4d5e; --orange: #ff8a3d; --amber: #ffc043; --blue: #4da6ff; --purple: #a78bfa;
+}
+
+/* light-mode component adjustments (softer shadows, white-on-teal button, no dark insets) */
+html[data-theme="light"] .panel,
+html[data-theme="light"] .kpi-card,
+html[data-theme="light"] .hero {
+  box-shadow: 0 1px 3px rgba(28,45,80,.07), 0 1px 2px rgba(28,45,80,.04);
+}
+html[data-theme="light"] .scan-btn { background: var(--accent); color: #fff; }
+html[data-theme="light"] .logo-name { color: var(--text); }
+html[data-theme="light"] .system-status.ok { color: var(--green); background: rgba(10,158,110,.08); border-color: rgba(10,158,110,.28); }
+html[data-theme="light"] .sidebar { background: #fbfcfe; }
+html[data-theme="light"] ::-webkit-scrollbar-thumb { background: #c4cdda; }
+html[data-theme="light"] .scan-btn::after { background: linear-gradient(90deg, transparent, rgba(255,255,255,.25), transparent); }
+
+/* smooth theme switch */
+.panel, .kpi-card, .hero, .sidebar, .topbar, .nav-item, body { transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
+
+/* ── PROGRESSIVE DISCLOSURE: .advanced shows only in Advanced view ──────────── */
+.advanced { display: none; }
+body[data-adv="1"] .advanced { display: block; }
+.advanced-pill { vertical-align: middle; margin-left: 8px; font-size: 10px; color: var(--muted);
+  border: 1px solid var(--border2); border-radius: 5px; padding: 1px 7px; }
