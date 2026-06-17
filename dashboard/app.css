@@ -1086,3 +1086,21 @@ body { font-size: 14.5px; }
 .kpi-card { padding: 18px 20px; }
 .agent-cell { padding: 20px 16px; }
 .hero { padding: 24px 28px; margin-bottom: 20px; gap: 28px; }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   v7 consistency — prose in Inter (mono kept ONLY for real data: logs, IPs, code).
+   ════════════════════════════════════════════════════════════════════════════ */
+.tool-note, .vpn-name, .vpn-network, .prot-line, .net-cap, .fp-progress-label,
+.loc-hint, .clean-item, .cat-empty, .empty-sub, .empty-title, .solution-text,
+.solution-head, .vpn-conn-text, .hero-trend-label {
+  font-family: var(--sans);
+}
+.tool-note { font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.vpn-network { font-size: 12.5px; }
+.prot-line { font-size: 13px; }
+.empty-sub { font-size: 13px; }
+.empty-title { font-size: 15px; font-weight: 600; }
+
+/* keep mono ONLY where it's genuine data */
+.log-row, .log-time, .log-agent, .log-msg,
+.net-ip, .net-num, .ap-detail, .ap-status, .tool-textarea { font-family: var(--mono); }
