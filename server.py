@@ -58,6 +58,30 @@ async def posture_page():
 async def analytics_page():
     return HTMLResponse(resource_path("dashboard/analytics.html").read_text())
 
+# ── Static dashboard assets (CSS + vendored JS libs) ────────────────────────────
+# Served via FileResponse + resource_path so they resolve in dev AND inside the frozen
+# PyInstaller bundle (cyberofficer.spec ships the whole dashboard/ dir). We allow-list
+# only known static types and block any path traversal — this is a security product.
+_STATIC_TYPES = {".css": "text/css", ".js": "application/javascript",
+                 ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png"}
+
+@app.get("/app.css")
+async def app_css():
+    return FileResponse(resource_path("dashboard/app.css"), media_type="text/css")
+
+@app.get("/vendor/{filename}")
+async def vendor_asset(filename: str):
+    from fastapi.responses import JSONResponse
+    if "/" in filename or ".." in filename:                      # no path traversal
+        return JSONResponse({"error": "bad path"}, status_code=400)
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in _STATIC_TYPES:
+        return JSONResponse({"error": "unsupported type"}, status_code=404)
+    path = resource_path(f"dashboard/vendor/{filename}")
+    if not path.exists():
+        return JSONResponse({"error": "not found"}, status_code=404)
+    return FileResponse(path, media_type=_STATIC_TYPES[ext])
+
 
 # ── First-run setup (no API key yet) ───────────────────────────────────────────
 # When the packaged app launches with no ANTHROPIC_API_KEY, main.py opens /setup

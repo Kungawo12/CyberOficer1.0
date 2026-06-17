@@ -4,698 +4,40 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CyberOfficer</title>
+<script>/* set theme before first paint to avoid a flash; default = light (research: don't force dark) */
+(function(){var t=localStorage.getItem('co-theme')||'light';document.documentElement.setAttribute('data-theme',t);})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-:root {
-  --bg:      #040508;
-  --bg1:     #080c12;
-  --bg2:     #0d1219;
-  --bg3:     #111820;
-  --bg4:     #161e2a;
-  --border:  rgba(255,255,255,0.06);
-  --border2: rgba(255,255,255,0.1);
-  --text:    #e8edf5;
-  --muted:   #5a6a82;
-  --dim:     #2a3548;
-  --green:   #00d68f;
-  --green2:  #00a86b;
-  --red:     #ff4757;
-  --amber:   #ffb347;
-  --blue:    #4da6ff;
-  --purple:  #a78bfa;
-  --mono:    'JetBrains Mono', monospace;
-  --sans:    'Space Grotesk', sans-serif;
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; font-size: 14px; }
-
-/* SCROLLBAR */
-::-webkit-scrollbar { width: 3px; height: 3px; }
-::-webkit-scrollbar-track { background: var(--bg1); }
-::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
-
-/* ANIMATIONS */
-@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
-@keyframes spin  { to{transform:rotate(360deg)} }
-@keyframes scanline { 0%{transform:translateY(-100%)} 100%{transform:translateY(400%)} }
-@keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
-@keyframes glow { 0%,100%{box-shadow:0 0 4px currentColor} 50%{box-shadow:0 0 12px currentColor,0 0 24px currentColor} }
-@keyframes blink { 0%,100%{opacity:1} 49%{opacity:1} 50%{opacity:0} }
-@keyframes shimmer {
-  0%{background-position:-200% center}
-  100%{background-position:200% center}
-}
-
-/* ── TOPBAR ──────────────────────────────────────────────────────────────── */
-.topbar {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0 28px; height: 56px;
-  background: var(--bg1);
-  border-bottom: 1px solid var(--border);
-  position: sticky; top: 0; z-index: 100;
-}
-.logo { display: flex; align-items: center; gap: 10px; }
-.logo-mark {
-  width: 32px; height: 32px;
-  background: linear-gradient(135deg, var(--green), var(--blue));
-  border-radius: 8px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 16px;
-}
-.logo-name {
-  font-size: 15px; font-weight: 700; letter-spacing: .08em;
-  background: linear-gradient(90deg, var(--text), var(--green));
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-}
-.logo-version {
-  font-family: var(--mono); font-size: 9px; color: var(--muted);
-  letter-spacing: .1em; text-transform: uppercase;
-  border: 1px solid var(--dim); padding: 2px 6px; border-radius: 3px;
-}
-.top-center { display: flex; align-items: center; gap: 20px; }
-.top-stat { text-align: center; }
-.top-stat-val { font-family: var(--mono); font-size: 18px; font-weight: 700; }
-.top-stat-val.red { color: var(--red); }
-.top-stat-val.green { color: var(--green); }
-.top-stat-label { font-size: 10px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
-.top-divider { width: 1px; height: 28px; background: var(--border2); }
-.system-status {
-  display: flex; align-items: center; gap: 8px;
-  padding: 6px 14px; border-radius: 20px;
-  font-family: var(--mono); font-size: 11px; font-weight: 500;
-  letter-spacing: .05em; border: 1px solid;
-  transition: all .3s;
-}
-.system-status.ok   { color:var(--green); background:rgba(0,214,143,.06); border-color:rgba(0,214,143,.2); }
-.system-status.warn { color:var(--amber); background:rgba(255,179,71,.06); border-color:rgba(255,179,71,.2); }
-.system-status.alert{ color:var(--red);   background:rgba(255,71,87,.06);  border-color:rgba(255,71,87,.2); }
-.status-ring {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: currentColor; animation: pulse 2s infinite;
-}
-.scan-btn {
-  display: flex; align-items: center; gap: 8px;
-  padding: 8px 20px; border-radius: 6px;
-  background: linear-gradient(135deg, var(--green), var(--blue));
-  color: #000; border: none; cursor: pointer;
-  font-family: var(--sans); font-weight: 700; font-size: 12px;
-  letter-spacing: .06em; text-transform: uppercase;
-  transition: all .2s; position: relative; overflow: hidden;
-}
-.scan-btn::after {
-  content: ''; position: absolute; inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.15), transparent);
-  background-size: 200% 100%; opacity: 0; transition: opacity .2s;
-}
-.scan-btn:hover::after { opacity: 1; animation: shimmer 1s infinite; }
-.scan-btn:disabled { opacity: .5; cursor: not-allowed; }
-
-/* ── NAV BUTTONS (analytics / posture / reasoning) ───────────────────────── */
-.nav-btn {
-  display: inline-flex; align-items: center; gap: 7px;
-  font-family: var(--mono); font-size: 11px; font-weight: 600;
-  letter-spacing: .06em; text-transform: uppercase; text-decoration: none;
-  color: var(--muted); background: transparent;
-  border: 1px solid var(--border2); padding: 8px 13px; border-radius: 7px;
-  margin-right: 10px; cursor: pointer; transition: all .15s;
-}
-.nav-btn:hover { color: var(--text); border-color: var(--dim); background: var(--bg2); }
-.nav-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dim); transition: background .2s; }
-.nav-dot.strong { background: var(--green); box-shadow: 0 0 8px rgba(0,214,143,.5); }
-.nav-dot.ok     { background: var(--amber); box-shadow: 0 0 8px rgba(255,179,71,.5); }
-.nav-dot.weak   { background: var(--red);   box-shadow: 0 0 8px rgba(255,71,87,.5); animation: pulse 2s infinite; }
-
-/* ── SCAN OVERLAY ────────────────────────────────────────────────────────── */
-.scan-overlay {
-  display: none; position: fixed; inset: 0;
-  background: rgba(4,5,8,.85); backdrop-filter: blur(4px);
-  z-index: 200; align-items: center; justify-content: center;
-  flex-direction: column; gap: 0;
-}
-.scan-overlay.active { display: flex; }
-.scan-modal {
-  background: var(--bg2); border: 1px solid var(--border2);
-  border-radius: 16px; padding: 36px 40px; width: 520px;
-  animation: fadeUp .3s ease;
-}
-.scan-modal-title {
-  font-size: 11px; color: var(--muted); letter-spacing: .12em;
-  text-transform: uppercase; font-family: var(--mono); margin-bottom: 24px;
-}
-.agent-progress { margin-bottom: 18px; }
-.ap-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.ap-name { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-.ap-status { font-family: var(--mono); font-size: 10px; }
-.ap-status.running { color: var(--blue); }
-.ap-status.done    { color: var(--green); }
-.ap-status.error   { color: var(--red); }
-.ap-bar-track { height: 4px; background: var(--bg4); border-radius: 2px; overflow: hidden; position: relative; }
-.ap-bar-fill {
-  height: 100%; border-radius: 2px;
-  background: linear-gradient(90deg, var(--green), var(--blue));
-  transition: width 1.5s ease;
-}
-.ap-bar-fill.animated {
-  background: linear-gradient(90deg, var(--blue), var(--green), var(--blue));
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
-  width: 100% !important;
-}
-.ap-detail { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 5px; }
-
-/* ── ALERT BANNER ────────────────────────────────────────────────────────── */
-.alert-banner {
-  display: none; margin: 16px 28px 0;
-  background: rgba(255,71,87,.08); border: 1px solid rgba(255,71,87,.25);
-  border-radius: 8px; padding: 10px 16px;
-  font-family: var(--mono); font-size: 11px; color: var(--red);
-  align-items: center; gap: 10px;
-}
-.alert-banner.show { display: flex; }
-
-/* ── PAGE ────────────────────────────────────────────────────────────────── */
-.page { padding: 20px 28px; max-width: 1440px; margin: 0 auto; }
-
-/* ── KPI ROW ─────────────────────────────────────────────────────────────── */
-.kpi-row {
-  display: grid; grid-template-columns: repeat(5, 1fr);
-  gap: 12px; margin-bottom: 20px;
-}
-.kpi-card {
-  background: var(--bg1); border: 1px solid var(--border);
-  border-radius: 10px; padding: 16px 18px;
-  transition: border-color .2s; position: relative; overflow: hidden;
-}
-.kpi-card::before {
-  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
-  opacity: 0; transition: opacity .3s;
-}
-.kpi-card.red::before   { background: var(--red);   opacity: 1; }
-.kpi-card.green::before { background: var(--green); opacity: 1; }
-.kpi-card.amber::before { background: var(--amber); opacity: 1; }
-.kpi-card.blue::before  { background: var(--blue);  opacity: 1; }
-.kpi-card.danger::before { background: var(--red); opacity: 1; }
-.kpi-label {
-  font-family: var(--mono); font-size: 9px; color: var(--muted);
-  letter-spacing: .12em; text-transform: uppercase; margin-bottom: 8px;
-}
-.kpi-value {
-  font-family: var(--mono); font-size: 28px; font-weight: 700;
-  line-height: 1; margin-bottom: 4px;
-}
-.kpi-value.red   { color: var(--red); }
-.kpi-value.green { color: var(--green); }
-.kpi-value.amber { color: var(--amber); }
-.kpi-value.blue  { color: var(--blue); }
-.kpi-sub { font-size: 11px; color: var(--muted); }
-
-/* ── MAIN GRID ───────────────────────────────────────────────────────────── */
-.main-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr 340px;
-  gap: 16px; align-items: start;
-}
-.col { display: flex; flex-direction: column; gap: 14px; }
-
-/* ── PANEL ───────────────────────────────────────────────────────────────── */
-.panel {
-  background: var(--bg1); border: 1px solid var(--border);
-  border-radius: 10px; overflow: hidden;
-}
-.panel-head {
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--border);
-  display: flex; align-items: center; justify-content: space-between;
-}
-.panel-title {
-  font-family: var(--mono); font-size: 10px; color: var(--muted);
-  letter-spacing: .1em; text-transform: uppercase;
-  display: flex; align-items: center; gap: 8px;
-}
-.panel-title-dot {
-  width: 6px; height: 6px; border-radius: 50%; background: currentColor;
-}
-.pill {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 2px 9px; border-radius: 20px;
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
-  letter-spacing: .05em; border: 1px solid;
-}
-.pill.green { color:var(--green); background:rgba(0,214,143,.08); border-color:rgba(0,214,143,.25); }
-.pill.red   { color:var(--red);   background:rgba(255,71,87,.08);  border-color:rgba(255,71,87,.25); }
-.pill.amber { color:var(--amber); background:rgba(255,179,71,.08); border-color:rgba(255,179,71,.25); }
-.pill.blue  { color:var(--blue);  background:rgba(77,166,255,.08); border-color:rgba(77,166,255,.25); }
-.pill-dot { width:5px;height:5px;border-radius:50%;background:currentColor; }
-
-/* ── AGENTS PANEL ────────────────────────────────────────────────────────── */
-.agents-grid {
-  display: grid; grid-template-columns: 1fr 1fr 1fr;
-  gap: 1px; background: var(--border);
-}
-.agent-cell { background: var(--bg1); padding: 16px; text-align: center; }
-.agent-icon {
-  width: 44px; height: 44px; border-radius: 12px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 20px; margin: 0 auto 10px;
-  background: var(--bg3); border: 1px solid var(--border2);
-  transition: all .3s;
-}
-.agent-icon.running {
-  border-color: var(--blue);
-  box-shadow: 0 0 16px rgba(77,166,255,.3);
-  animation: glow 1.5s infinite;
-  color: var(--blue);
-}
-.agent-icon.clean   { border-color:var(--green); }
-.agent-icon.error   { border-color:var(--red); }
-.agent-name   { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
-.agent-status { font-family: var(--mono); font-size: 10px; color: var(--muted); }
-.agent-status.running { color: var(--blue); animation: blink 1s infinite; }
-.agent-status.clean   { color: var(--green); }
-.agent-status.error   { color: var(--red); }
-.agent-count  { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--text); margin-top: 4px; }
-
-/* ── THREAT FEED ─────────────────────────────────────────────────────────── */
-.threat-item {
-  padding: 12px 18px; border-bottom: 1px solid var(--border);
-  cursor: pointer; transition: background .15s;
-  animation: fadeUp .2s ease;
-}
-.threat-item:last-child { border-bottom: none; }
-.threat-item:hover { background: var(--bg2); }
-.threat-row { display: flex; gap: 12px; align-items: flex-start; }
-.severity-bar {
-  width: 3px; border-radius: 3px; align-self: stretch; flex-shrink: 0;
-}
-.severity-bar.critical { background:var(--red); box-shadow:0 0 8px var(--red); }
-.severity-bar.high     { background:var(--amber); }
-.severity-bar.medium   { background:var(--blue); }
-.severity-bar.low      { background:var(--green); }
-.threat-content { flex: 1; min-width: 0; }
-.threat-title {
-  font-size: 13px; font-weight: 600;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.threat-meta {
-  font-family: var(--mono); font-size: 10px; color: var(--muted);
-  margin-top: 3px; display: flex; gap: 10px;
-}
-.cat-section { margin-bottom: 14px; }
-.cat-header { display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 6px 2px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
-.cat-count { font-size: 9px; padding: 2px 8px; border-radius: 4px; }
-.cat-count.bad { color: var(--red); background: rgba(255,71,87,.12); }
-.cat-count.ok  { color: var(--green); background: rgba(0,214,143,.12); }
-.cat-empty { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 8px 2px; }
-.solution-box { margin-top: 10px; background: rgba(0,214,143,.06); border: 1px solid rgba(0,214,143,.25); border-radius: 8px; padding: 11px 13px; }
-.solution-head { font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--green); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 5px; }
-.solution-text { font-size: 12px; color: var(--text); line-height: 1.5; }
-.solution-auto { font-family: var(--mono); font-size: 10px; color: var(--green); margin-top: 6px; }
-.threat-actions { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
-.action-btn {
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
-  padding: 4px 12px; border-radius: 4px; cursor: pointer;
-  border: 1px solid; letter-spacing: .04em; transition: all .15s;
-  text-transform: uppercase;
-}
-.action-btn.quarantine {
-  color:var(--red); border-color:rgba(255,71,87,.4);
-  background:rgba(255,71,87,.08);
-}
-.action-btn.quarantine:hover { background:rgba(255,71,87,.18); }
-.action-btn.delete {
-  color:#fff; border-color:var(--red); background:var(--red);
-}
-.action-btn.delete:hover { filter:brightness(1.1); }
-.action-btn.fix {
-  color:#04110b; border-color:var(--green); background:var(--green); font-weight:700;
-}
-.action-btn.fix:hover { filter:brightness(1.1); }
-.action-btn.dismiss {
-  color:var(--muted); border-color:var(--border2); background:none;
-}
-.action-btn.dismiss:hover { color:var(--text); }
-.threat-time { font-family:var(--mono); font-size:10px; color:var(--muted); flex-shrink:0; }
-.empty-state {
-  padding: 48px 20px; text-align: center;
-}
-.empty-icon { font-size: 36px; margin-bottom: 12px; opacity: .4; }
-.empty-title { font-size: 14px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
-.empty-sub   { font-size: 12px; color: var(--dim); }
-.clean-checked {
-  padding: 14px 18px; border-top: 1px solid var(--border);
-}
-.clean-item {
-  display: flex; align-items: center; gap: 10px;
-  padding: 5px 0; font-size: 12px; color: var(--muted);
-  border-bottom: 1px solid var(--border);
-}
-.clean-item:last-child { border-bottom: none; }
-.clean-check { color: var(--green); font-size: 12px; flex-shrink: 0; }
-
-/* ── ACTIVITY LOG ────────────────────────────────────────────────────────── */
-.log-row {
-  display: flex; gap: 10px; padding: 7px 18px;
-  border-bottom: 1px solid var(--border);
-  font-family: var(--mono); font-size: 11px;
-}
-.log-row:last-child { border-bottom: none; }
-.log-time  { color:var(--dim); flex-shrink:0; min-width:52px; }
-.log-agent {
-  flex-shrink:0; min-width:110px; overflow:hidden;
-  text-overflow:ellipsis; white-space:nowrap;
-}
-.log-agent.orchestrator { color:var(--purple); }
-.log-agent.email-agent  { color:var(--blue); }
-.log-agent.file-agent   { color:var(--amber); }
-.log-agent.network-agent{ color:var(--green); }
-.log-agent.footprint-agent{ color:var(--red); }
-.log-agent.vpn          { color:var(--green); }
-.log-msg { flex:1; color:var(--muted); }
-.log-msg.ok     { color:var(--green); }
-.log-msg.warn   { color:var(--amber); }
-.log-msg.error  { color:var(--red); }
-.log-msg.action { color:var(--blue); }
-
-/* ── VPN CARD ────────────────────────────────────────────────────────────── */
-.vpn-body { padding: 18px; }
-.vpn-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.vpn-info {}
-.vpn-name { font-size: 16px; font-weight: 700; margin-bottom: 2px; }
-.vpn-network { font-family: var(--mono); font-size: 10px; color: var(--muted); }
-.toggle {
-  width: 48px; height: 26px; border-radius: 13px; cursor: pointer;
-  display: flex; align-items: center; padding: 3px;
-  transition: background .2s; flex-shrink: 0;
-}
-.toggle.on  { background: linear-gradient(135deg, var(--green), var(--green2)); }
-.toggle.off { background: var(--bg4); border: 1px solid var(--border2); }
-.toggle-thumb {
-  width: 20px; height: 20px; border-radius: 50%; background: #fff;
-  transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.4);
-}
-.toggle.on .toggle-thumb { transform: translateX(22px); }
-.vpn-conn-status { display: flex; align-items: center; gap: 8px; }
-.vpn-dot {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: var(--green); animation: pulse 2s infinite;
-  box-shadow: 0 0 8px var(--green);
-}
-.vpn-dot.off { background: var(--muted); animation: none; box-shadow: none; }
-.vpn-conn-text { font-size: 12px; font-weight: 600; }
-.vpn-conn-text.on  { color: var(--green); }
-.vpn-conn-text.off { color: var(--muted); }
-
-/* ── FOOTPRINT ───────────────────────────────────────────────────────────── */
-.fp-body { padding: 0; }
-.fp-progress-bar {
-  margin: 14px 18px 0;
-  height: 6px; background: var(--bg4); border-radius: 3px; overflow: hidden;
-}
-.fp-progress-fill {
-  height: 100%; border-radius: 3px;
-  background: linear-gradient(90deg, var(--red), var(--amber), var(--green));
-  transition: width 1s ease;
-}
-.fp-progress-label {
-  display: flex; justify-content: space-between;
-  margin: 6px 18px 12px;
-  font-family: var(--mono); font-size: 10px; color: var(--muted);
-}
-.broker-list { max-height: 300px; overflow-y: auto; }
-.broker-how { font-family: var(--sans); font-size: 11px; color: var(--muted); line-height: 1.5; }
-.broker-how b { color: var(--text); }
-.broker-remove {
-  display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 600;
-  color: var(--blue); text-decoration: none; letter-spacing: .04em;
-  border: 1px solid var(--border2); border-radius: 5px; padding: 5px 9px; width: fit-content;
-  transition: all .15s;
-}
-.broker-remove:hover { border-color: var(--blue); background: rgba(77,166,255,.1); }
-.broker-item {
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 18px; border-bottom: 1px solid var(--border);
-  transition: background .1s;
-}
-.broker-item:last-child { border-bottom: none; }
-.broker-item:hover { background: var(--bg2); }
-.broker-status-dot {
-  width: 7px; height: 7px; border-radius: 50%;
-  flex-shrink: 0; margin-top: 1px;
-}
-.broker-status-dot.found     { background: var(--red); box-shadow: 0 0 6px var(--red); }
-.broker-status-dot.sent      { background: var(--amber); }
-.broker-status-dot.removed   { background: var(--green); }
-.broker-name  { flex: 1; font-size: 12px; font-weight: 600; }
-.broker-type  {
-  font-family: var(--mono); font-size: 9px; color: var(--muted);
-  margin-top: 2px;
-}
-.broker-tag {
-  font-family: var(--mono); font-size: 9px; font-weight: 600;
-  padding: 2px 7px; border-radius: 3px; flex-shrink: 0;
-  letter-spacing: .04em;
-}
-.broker-tag.found   { color:var(--red);   background:rgba(255,71,87,.12); }
-.broker-tag.sent    { color:var(--amber); background:rgba(255,179,71,.12); }
-.broker-tag.removed { color:var(--green); background:rgba(0,214,143,.12); }
-.fp-scan-btn {
-  width: calc(100% - 36px); margin: 12px 18px;
-  background: none; border: 1px solid var(--border2);
-  color: var(--muted); padding: 8px;
-  font-family: var(--mono); font-size: 10px; font-weight: 600;
-  border-radius: 5px; cursor: pointer; letter-spacing: .06em;
-  text-transform: uppercase; transition: all .15s;
-}
-.fp-scan-btn:hover { color: var(--text); border-color: var(--green); }
-
-/* ── Network panel ───────────────────────────────────────────────────────── */
-.net-num { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--text); line-height: 1; }
-.net-cap { font-family: var(--mono); font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-top: 4px; }
-.net-ip { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 4px 0; border-bottom: 1px solid var(--border); }
-.net-ip.bad { color: var(--red); }
-.hist-item { padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12px; }
-.hist-item .ht { color: var(--text); }
-.hist-item .hr { font-family: var(--mono); font-size: 10px; color: var(--green); margin-top: 2px; }
-
-/* ── Live scan banner ────────────────────────────────────────────────────── */
-.scan-banner {
-  display: none; align-items: center; gap: 12px;
-  margin: 0 24px 0; padding: 12px 18px; border-radius: 10px;
-  background: linear-gradient(90deg, rgba(77,166,255,.14), rgba(167,139,250,.10));
-  border: 1px solid rgba(77,166,255,.35);
-  font-family: var(--mono); font-size: 13px; color: var(--text); font-weight: 600;
-}
-.scan-banner.show { display: flex; }
-.scan-spinner {
-  width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0;
-  border: 2px solid rgba(77,166,255,.3); border-top-color: var(--blue);
-  animation: spin .8s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-
-/* ── VPN combined protection breakdown ───────────────────────────────────── */
-.prot-line { font-family: var(--mono); font-size: 11px; color: var(--muted); display: flex; align-items: center; }
-.prot-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); margin-right: 8px; flex-shrink: 0; }
-.prot-line.on { color: var(--text); }
-.prot-line.on .prot-dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
-
-/* ── SECURITY TOOLS (code audit + website scan) ──────────────────────────── */
-.tools-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
-.tool-body { padding: 16px 18px; }
-.tool-row { display: flex; gap: 8px; margin-bottom: 10px; }
-.tool-input, .tool-select, .tool-textarea {
-  width: 100%; background: var(--bg1); border: 1px solid var(--border2);
-  color: var(--text); font-family: var(--mono); font-size: 12px;
-  padding: 9px 11px; border-radius: 6px; outline: none; transition: border-color .15s;
-}
-.tool-input:focus, .tool-textarea:focus { border-color: var(--blue); }
-.tool-select { width: auto; flex-shrink: 0; cursor: pointer; }
-.tool-textarea { resize: vertical; min-height: 96px; line-height: 1.5; tab-size: 2; }
-.tool-btn {
-  background: linear-gradient(135deg, var(--blue), var(--purple));
-  border: none; color: #fff; padding: 9px 16px; border-radius: 6px;
-  font-family: var(--mono); font-size: 11px; font-weight: 600; cursor: pointer;
-  letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; transition: opacity .15s;
-}
-.tool-btn:hover { opacity: .88; }
-.tool-btn:disabled { opacity: .45; cursor: not-allowed; }
-.tool-result { margin-top: 12px; font-size: 12px; }
-.tool-verdict { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.verdict-badge {
-  font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 4px 10px;
-  border-radius: 5px; letter-spacing: .08em;
-}
-.verdict-badge.safe      { background: rgba(0,214,143,.14);  color: var(--green); }
-.verdict-badge.caution   { background: rgba(255,179,71,.14); color: var(--amber); }
-.verdict-badge.danger    { background: rgba(255,71,87,.14);  color: var(--red); }
-.tool-score { font-family: var(--mono); font-size: 22px; font-weight: 700; }
-.tool-finding {
-  padding: 7px 10px; margin-bottom: 5px; border-radius: 5px; background: var(--bg1);
-  border-left: 2px solid var(--dim); font-family: var(--mono); font-size: 11px; line-height: 1.45;
-}
-.tool-finding.critical { border-left-color: var(--red); }
-.tool-finding.high     { border-left-color: var(--red); }
-.tool-finding.medium   { border-left-color: var(--amber); }
-.tool-finding.low      { border-left-color: var(--muted); }
-.tool-summary {
-  margin-top: 10px; padding: 11px 13px; background: var(--bg1); border-radius: 6px;
-  font-family: var(--sans); font-size: 12px; line-height: 1.55; color: var(--text);
-  white-space: pre-wrap; max-height: 240px; overflow-y: auto;
-}
-.tool-note { font-size: 10px; color: var(--muted); margin-top: 6px; font-family: var(--mono); }
-
-/* ── FILE LOCATION (so you can inspect a flagged file before deciding) ──────── */
-.file-locate {
-  margin: 10px 0; background: var(--bg1); border: 1px solid var(--border2);
-  border-left: 3px solid var(--amber); border-radius: 8px; padding: 11px 13px;
-}
-.file-locate-label {
-  font-family: var(--mono); font-size: 9px; color: var(--amber);
-  letter-spacing: .1em; text-transform: uppercase; margin-bottom: 7px;
-}
-.file-locate-path {
-  font-family: var(--mono); font-size: 11px; color: var(--text); line-height: 1.5;
-  background: var(--bg3); border: 1px solid var(--border); border-radius: 5px;
-  padding: 8px 10px; word-break: break-all; user-select: all; cursor: text;
-}
-.file-locate-actions { display: flex; gap: 8px; margin-top: 9px; flex-wrap: wrap; }
-.loc-btn {
-  font-family: var(--mono); font-size: 10px; font-weight: 600; letter-spacing: .04em;
-  color: var(--text); background: var(--bg3); border: 1px solid var(--border2);
-  border-radius: 5px; padding: 6px 11px; cursor: pointer; transition: all .15s;
-}
-.loc-btn:hover { border-color: var(--blue); color: var(--blue); }
-.loc-hint { font-size: 10px; color: var(--muted); margin-top: 7px; line-height: 1.4; }
-
-/* ── CODE AUDIT: agent verdict front-and-center, raw scanner hits collapsed ──── */
-.code-verdict {
-  margin: 10px 0; background: var(--bg2); border: 1px solid var(--border2);
-  border-left: 3px solid var(--purple); border-radius: 8px; padding: 12px 14px;
-}
-.code-verdict-label {
-  font-family: var(--mono); font-size: 9px; color: var(--purple);
-  letter-spacing: .12em; text-transform: uppercase; margin-bottom: 8px;
-}
-.code-verdict-body {
-  font-family: var(--sans); font-size: 13px; line-height: 1.6; color: var(--text);
-  white-space: pre-wrap; max-height: 360px; overflow-y: auto;
-}
-.raw-findings { margin-top: 10px; }
-.raw-findings > summary {
-  font-family: var(--mono); font-size: 10px; color: var(--muted); cursor: pointer;
-  padding: 6px 0; user-select: none; list-style: none;
-}
-.raw-findings > summary:hover { color: var(--text); }
-.raw-findings[open] > summary { color: var(--text); margin-bottom: 6px; }
-
-/* ── SECURITY INTELLIGENCE (OSI + Reasoning Lead) ────────────────────────── */
-.intel-head {
-  display: flex; align-items: center; gap: 12px; padding: 16px 18px 14px;
-}
-.intel-score { font-family: var(--mono); font-size: 30px; font-weight: 700; line-height: 1; }
-.intel-score.strong { color: var(--green); }
-.intel-score.ok     { color: var(--amber); }
-.intel-score.weak   { color: var(--red); }
-.intel-unit { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-left: -4px; }
-.intel-grade {
-  font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .08em;
-  padding: 4px 10px; border-radius: 5px;
-}
-.intel-grade.strong { color: var(--green); background: rgba(0,214,143,.12); }
-.intel-grade.ok     { color: var(--amber); background: rgba(255,179,71,.12); }
-.intel-grade.weak   { color: var(--red);   background: rgba(255,71,87,.12); }
-.intel-caption { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-left: auto; letter-spacing: .04em; }
-
-/* OSI layer stack — one professional card per assessed layer */
-.osi-stack { padding: 4px 18px 16px; display: flex; flex-direction: column; gap: 8px; }
-.osi-layer {
-  display: grid; grid-template-columns: 38px 1fr auto; align-items: center; column-gap: 12px;
-  background: var(--bg2); border: 1px solid var(--border); border-left: 3px solid var(--dim);
-  border-radius: 8px; padding: 11px 14px; transition: border-color .2s;
-}
-.osi-layer.strong { border-left-color: var(--green); }
-.osi-layer.ok     { border-left-color: var(--amber); }
-.osi-layer.weak   { border-left-color: var(--red); }
-.osi-layer-id  { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--muted); }
-.osi-layer-main { min-width: 0; }
-.osi-layer-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
-.osi-layer-sum  { font-size: 11px; color: var(--muted); line-height: 1.45; }
-.osi-chip {
-  font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .1em;
-  padding: 3px 8px; border-radius: 4px; white-space: nowrap;
-}
-.osi-chip.strong { color: var(--green); background: rgba(0,214,143,.1); }
-.osi-chip.ok     { color: var(--amber); background: rgba(255,179,71,.1); }
-.osi-chip.weak   { color: var(--red);   background: rgba(255,71,87,.1); }
-.osi-layer-findings { grid-column: 1 / -1; margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
-
-/* Reasoning Lead panel — a purple gradient accent marks the "brain" */
-.synth-panel { position: relative; }
-.synth-panel::before {
-  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
-  background: linear-gradient(90deg, var(--purple), var(--blue)); opacity: .9;
-}
-.synth-body { padding: 16px 18px; }
-.synth-verdict {
-  font-family: var(--sans); font-size: 13.5px; line-height: 1.6; color: var(--text);
-  white-space: pre-wrap;
-}
-.synth-meta {
-  display: flex; align-items: center; gap: 8px; margin-top: 12px;
-  font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: .03em;
-}
-.synth-meta .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--dim); }
-
-/* Reasoning popup — sectioned, readable */
-.reason-label {
-  font-family: var(--mono); font-size: 9px; color: var(--muted);
-  letter-spacing: .14em; text-transform: uppercase; margin: 20px 0 10px;
-}
-.reason-label:first-child { margin-top: 0; }
-.reason-agent { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 8px; }
-.reason-agent-head { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-.reason-agent-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
-.reason-agent-sum { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 6px; white-space: pre-wrap; }
-.reason-osi-row { display: flex; gap: 10px; align-items: baseline; font-size: 12px; padding: 5px 0; border-bottom: 1px solid var(--border); }
-.reason-osi-row:last-child { border-bottom: none; }
-.reason-osi-id { font-family: var(--mono); color: var(--muted); width: 26px; flex-shrink: 0; }
-.reason-osi-name { font-weight: 600; width: 104px; flex-shrink: 0; }
-.reason-osi-sum { color: var(--muted); line-height: 1.4; }
-
-/* ── NIST CSF 2.0 COVERAGE (the framework showcase) ──────────────────────── */
-.nist-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; padding: 14px 18px; }
-.nist-card {
-  background: var(--bg2); border: 1px solid var(--border); border-top: 3px solid var(--dim);
-  border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 7px; min-height: 132px;
-}
-.nist-card.built   { border-top-color: var(--green); }
-.nist-card.partial { border-top-color: var(--amber); }
-.nist-card.gap     { border-top-color: var(--red); }
-.nist-fn  { font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: .03em; }
-.nist-new { font-family: var(--mono); font-size: 8px; letter-spacing: .1em; color: var(--blue); border: 1px solid rgba(77,166,255,.35); border-radius: 3px; padding: 1px 4px; margin-left: 6px; }
-.nist-desc { font-size: 11px; color: var(--muted); line-height: 1.4; flex: 1; }
-.nist-status { font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .07em; padding: 3px 7px; border-radius: 4px; align-self: flex-start; }
-.nist-status.built   { color: var(--green); background: rgba(0,214,143,.1); }
-.nist-status.partial { color: var(--amber); background: rgba(255,179,71,.1); }
-.nist-status.gap     { color: var(--red); background: rgba(255,71,87,.1); }
-.nist-live { font-family: var(--mono); font-size: 10px; color: var(--text); }
-@media(max-width:1100px){ .nist-grid { grid-template-columns: repeat(3,1fr); } }
-@media(max-width:700px){ .nist-grid { grid-template-columns: repeat(2,1fr); } }
-
-/* ── RESPONSIVE ──────────────────────────────────────────────────────────── */
-@media(max-width:900px){.tools-grid{grid-template-columns:1fr}}
-@media(max-width:1100px){.main-grid{grid-template-columns:1fr 320px}}
-@media(max-width:800px){.main-grid{grid-template-columns:1fr}.kpi-row{grid-template-columns:repeat(3,1fr)}}
-</style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
 </head>
 <body>
+<!-- ICON SPRITE (inline line-art — no emoji, recolored via currentColor) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14 14 0 0 1 4 9.5 14 14 0 0 1-4 9.5 14 14 0 0 1-4-9.5 14 14 0 0 1 4-9.5z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="3.5" y="11" width="17" height="10" rx="2"/><path d="M7.5 11V7a4.5 4.5 0 0 1 9 0v4"/></symbol>
+<symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2-2 2.6-2.6z"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4"/><path d="M4 20h16"/><rect x="7" y="11" width="3" height="6" rx="1"/><rect x="13" y="7" width="3" height="10" rx="1"/><rect x="19" y="13" width="0.1" height="4"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M3.5 18a10 10 0 1 1 17 0"/><path d="M12 14l3.5-3.5"/><circle cx="12" cy="14" r="1.2" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-brain" viewBox="0 0 24 24"><polyline points="21 12 17 12 14 20 9 4 7 12 3 12"/></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="m3 6 9 6 9-6"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z"/><path d="M14 2.5V8h5.5"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M4.5 12h-2M21.5 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4 4.2 19.8M19.8 4.2l-1.4 1.4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 7 7 0 1 0 20 14.5z"/></symbol>
+</defs></svg>
 
 <!-- REASONING LEAD POPUP — what the brain looked at + how it reasoned -->
 <div class="scan-overlay" id="reasonOverlay" onclick="if(event.target===this)closeReasoning()">
   <div class="scan-modal" style="width:680px;max-height:82vh;overflow-y:auto">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
-      <div class="scan-modal-title" style="margin:0">🧠 Reasoning Lead — how it thinks</div>
+      <div class="scan-modal-title" style="margin:0">Reasoning Lead — how it thinks</div>
       <button class="tool-btn" onclick="closeReasoning()">✕ Close</button>
     </div>
     <div id="reasonBody"></div>
@@ -705,11 +47,11 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
 <!-- SCAN OVERLAY -->
 <div class="scan-overlay" id="scanOverlay">
   <div class="scan-modal">
-    <div class="scan-modal-title">🔍 Security scan in progress</div>
+    <div class="scan-modal-title">Security scan in progress</div>
 
     <div class="agent-progress">
       <div class="ap-header">
-        <div class="ap-name">✉️ Email Security Agent</div>
+        <div class="ap-name"><svg class="ico" style="display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:7px" viewBox="0 0 24 24"><use href="#i-mail"/></svg>Email Security Agent</div>
         <div class="ap-status running" id="emailAgentStatus">SCANNING</div>
       </div>
       <div class="ap-bar-track"><div class="ap-bar-fill animated" id="emailBar" style="width:0%"></div></div>
@@ -718,7 +60,7 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
 
     <div class="agent-progress">
       <div class="ap-header">
-        <div class="ap-name">🦠 File Forensics Agent</div>
+        <div class="ap-name"><svg class="ico" style="display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:7px" viewBox="0 0 24 24"><use href="#i-file"/></svg>File Forensics Agent</div>
         <div class="ap-status running" id="fileAgentStatus">SCANNING</div>
       </div>
       <div class="ap-bar-track"><div class="ap-bar-fill animated" id="fileBar" style="width:0%"></div></div>
@@ -727,7 +69,7 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
 
     <div class="agent-progress">
       <div class="ap-header">
-        <div class="ap-name">🌐 Network Intelligence Agent</div>
+        <div class="ap-name"><svg class="ico" style="display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:7px" viewBox="0 0 24 24"><use href="#i-globe"/></svg>Network Intelligence Agent</div>
         <div class="ap-status running" id="networkAgentStatus">SCANNING</div>
       </div>
       <div class="ap-bar-track"><div class="ap-bar-fill animated" id="networkBar" style="width:0%"></div></div>
@@ -736,45 +78,76 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
   </div>
 </div>
 
-<!-- TOPBAR -->
-<nav class="topbar">
-  <div class="logo">
-    <div class="logo-mark">🛡</div>
-    <div class="logo-name">CYBEROFFICER</div>
-    <div class="logo-version">v1.0 Personal</div>
-  </div>
+<!-- ══ APP SHELL: sidebar + main ════════════════════════════════════════════ -->
+<div class="app-shell">
 
-  <div class="top-center">
-    <div class="top-stat">
-      <div class="top-stat-val" id="topThreats">0</div>
-      <div class="top-stat-label">Threats</div>
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark"><svg class="ico" viewBox="0 0 24 24"><use href="#i-shield"/></svg></div>
+      <div>
+        <div class="logo-name">CYBEROFFICER</div>
+        <div class="logo-version">v1.0 · Personal</div>
+      </div>
     </div>
-    <div class="top-divider"></div>
-    <div class="top-stat">
-      <div class="top-stat-val green" id="topScanned">0</div>
-      <div class="top-stat-label">Scanned</div>
-    </div>
-    <div class="top-divider"></div>
-    <div class="system-status ok" id="sysPill">
-      <div class="status-ring"></div>
-      <span id="sysText">ALL SYSTEMS ACTIVE</span>
-    </div>
-  </div>
 
-  <button class="nav-btn" id="reasonNavBtn" onclick="openReasoning()" title="AI Reasoning Lead — correlated cross-layer verdict">
-    <span class="nav-dot" id="reasonNavDot"></span>Reasoning
-  </button>
-  <a href="/analytics" class="nav-btn">Analytics</a>
-  <a href="/posture" class="nav-btn">Posture</a>
-  <a href="https://patientferret807.grafana.net/d/cyberofficer-cloud" target="_blank" rel="noopener" class="nav-btn" id="metricsNav" title="Open the CyberOfficer dashboard in Grafana Cloud">
-    <span class="nav-dot" id="metricsDot"></span>Metrics ↗
-  </a>
-  <button class="scan-btn" id="scanBtn" onclick="doScan()"
-          title="Full scan — email, network, AND the whole computer for malware (Downloads first, then all of home).">
-    <span id="scanBtnIcon">▶</span>
-    <span id="scanBtnText">SCAN NOW</span>
-  </button>
-</nav>
+    <nav class="nav" id="sideNav">
+      <a class="nav-item" data-nav="overview" href="#/overview"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-grid"/></svg></span>Overview</a>
+      <a class="nav-item" data-nav="threats" href="#/threats"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-alert"/></svg></span>Threats</a>
+      <a class="nav-item" data-nav="network" href="#/network"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-globe"/></svg></span>Network</a>
+      <a class="nav-item" data-nav="privacy" href="#/privacy"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-lock"/></svg></span>Privacy</a>
+      <a class="nav-item" data-nav="tools" href="#/tools"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-wrench"/></svg></span>Tools</a>
+      <div class="nav-sep"></div>
+      <a class="nav-item" data-nav="analytics" href="/analytics"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-chart"/></svg></span>Trends</a>
+      <a class="nav-item" data-nav="posture" href="/posture"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-gauge"/></svg></span>Security check</a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <button class="nav-item ghost" id="advToggleBtn" onclick="toggleAdvanced()" title="Show the technical details (for experts)">
+        <span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-radar"/></svg></span><span id="advToggleLabel">Advanced view</span>
+      </button>
+      <button class="nav-item ghost" id="themeToggleBtn" onclick="toggleTheme()" title="Switch between light and dark">
+        <span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use id="themeIcon" href="#i-moon"/></svg></span><span id="themeLabel">Dark mode</span>
+      </button>
+      <button class="nav-item ghost" id="reasonNavBtn" onclick="openReasoning()" title="See how the AI reasoned about your security">
+        <span class="nav-dot" id="reasonNavDot"></span>How it thinks
+      </button>
+      <a href="https://patientferret807.grafana.net/d/cyberofficer-cloud" target="_blank" rel="noopener" class="nav-item ghost" id="metricsNav" title="Open the live metrics dashboard">
+        <span class="nav-dot" id="metricsDot"></span>Live metrics ↗
+      </a>
+    </div>
+  </aside>
+
+  <!-- MAIN COLUMN -->
+  <div class="main-wrap">
+
+  <!-- TOPBAR -->
+  <nav class="topbar">
+    <div class="topbar-title" id="viewTitle">Overview</div>
+
+    <div class="top-center">
+      <div class="top-stat">
+        <div class="top-stat-val" id="topThreats">0</div>
+        <div class="top-stat-label">Threats</div>
+      </div>
+      <div class="top-divider"></div>
+      <div class="top-stat">
+        <div class="top-stat-val green" id="topScanned">0</div>
+        <div class="top-stat-label">Scanned</div>
+      </div>
+      <div class="top-divider"></div>
+      <div class="system-status ok" id="sysPill">
+        <div class="status-ring"></div>
+        <span id="sysText">ALL SYSTEMS ACTIVE</span>
+      </div>
+    </div>
+
+    <button class="scan-btn" id="scanBtn" onclick="doScan()"
+            title="Full scan — email, network, AND the whole computer for malware (Downloads first, then all of home).">
+      <span id="scanBtnIcon">▶</span>
+      <span id="scanBtnText">SCAN NOW</span>
+    </button>
+  </nav>
 
 <!-- API ERROR BANNER -->
 <div class="alert-banner" id="apiBanner">
@@ -787,13 +160,40 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
   <span id="scanBannerText">Scanning your computer — email, files, network &amp; processes…</span>
 </div>
 
-<!-- PAGE -->
+<!-- VIEWS -->
+<main class="views">
+
+<!-- ══ VIEW: OVERVIEW ════════════════════════════════════════════════════════ -->
+<section class="view show" data-view="overview">
 <div class="page">
+
+  <!-- POSTURE HERO — the "you are protected" signal -->
+  <div class="hero">
+    <div class="hero-ring">
+      <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
+        <circle class="ring-track" cx="60" cy="60" r="52"></circle>
+        <circle class="ring-prog" id="postureArc" cx="60" cy="60" r="52"></circle>
+      </svg>
+      <div class="ring-center">
+        <div class="ring-score" id="postureScore">—</div>
+        <div class="ring-max">/ 100</div>
+      </div>
+    </div>
+    <div class="hero-main">
+      <div class="hero-grade" id="postureGrade">Assessing…</div>
+      <div class="hero-headline" id="postureHeadline">Checking this machine's security posture…</div>
+      <div class="hero-checks" id="postureChecks"></div>
+    </div>
+    <div class="hero-trend">
+      <div class="hero-trend-label">Threats over recent scans</div>
+      <div class="hero-trend-canvas"><canvas id="trendChart"></canvas></div>
+    </div>
+  </div>
 
   <!-- KPI ROW -->
   <div class="kpi-row">
     <div class="kpi-card" id="kpiThreatCard">
-      <div class="kpi-label">Open threats</div>
+      <div class="kpi-label">Problems found</div>
       <div class="kpi-value green" id="kpiThreats">0</div>
       <div class="kpi-sub" id="kpiThreatSub">System clean</div>
     </div>
@@ -809,36 +209,20 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
       <div class="kpi-sub">Downloads watched</div>
     </div>
     <div class="kpi-card amber">
-      <div class="kpi-label">Brokers found</div>
+      <div class="kpi-label">Companies with your data</div>
       <div class="kpi-value amber" id="kpiBrokers">0</div>
-      <div class="kpi-sub">Data exposed</div>
+      <div class="kpi-sub">Selling your info</div>
     </div>
     <div class="kpi-card green">
-      <div class="kpi-label">Opt-outs sent</div>
+      <div class="kpi-label">Removals requested</div>
       <div class="kpi-value green" id="kpiOptOuts">0</div>
-      <div class="kpi-sub">Removal requested</div>
+      <div class="kpi-sub">Asked them to delete</div>
     </div>
   </div>
 
-  <!-- NIST CSF 2.0 COVERAGE — the framework showcase -->
-  <div class="panel" style="margin-bottom:16px">
-    <div class="panel-head">
-      <div class="panel-title">
-        <div class="panel-title-dot" style="color:var(--blue)"></div>
-        NIST Cybersecurity Framework 2.0 — Coverage
-      </div>
-      <span class="pill blue"><div class="pill-dot"></div>POSTURE</span>
-    </div>
-    <div class="nist-grid" id="nistGrid"></div>
-  </div>
-
-  <!-- MAIN GRID -->
-  <div class="main-grid">
-
-    <!-- COL 1: Agents + Threats -->
+  <!-- OVERVIEW: agent health + live activity -->
+  <div class="grid-2">
     <div class="col">
-
-      <!-- AGENTS STATUS -->
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">
@@ -849,39 +233,66 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
         </div>
         <div class="agents-grid">
           <div class="agent-cell">
-            <div class="agent-icon" id="emailAgentIcon">✉️</div>
+            <div class="agent-icon" id="emailAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-mail"/></svg></div>
             <div class="agent-name">Email</div>
             <div class="agent-status clean" id="emailAgentSt">READY</div>
             <div class="agent-count" id="emailAgentCount">—</div>
           </div>
           <div class="agent-cell">
-            <div class="agent-icon" id="fileAgentIcon">🦠</div>
-            <div class="agent-name">File shield</div>
+            <div class="agent-icon" id="fileAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-file"/></svg></div>
+            <div class="agent-name">Files</div>
             <div class="agent-status clean" id="fileAgentSt">WATCHING</div>
             <div class="agent-count" id="fileAgentCount">—</div>
           </div>
           <div class="agent-cell">
-            <div class="agent-icon" id="netAgentIcon">🌐</div>
+            <div class="agent-icon" id="netAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-globe"/></svg></div>
             <div class="agent-name">Network</div>
             <div class="agent-status clean" id="netAgentSt">READY</div>
             <div class="agent-count" id="netAgentCount">—</div>
           </div>
           <div class="agent-cell">
-            <div class="agent-icon" id="codeAgentIcon">🧬</div>
-            <div class="agent-name">Code audit</div>
+            <div class="agent-icon" id="codeAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-code"/></svg></div>
+            <div class="agent-name">Code check</div>
             <div class="agent-status clean" id="codeAgentSt">READY</div>
             <div class="agent-count" id="codeAgentCount">—</div>
           </div>
           <div class="agent-cell">
-            <div class="agent-icon" id="webAgentIcon">🔎</div>
+            <div class="agent-icon" id="webAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-search"/></svg></div>
             <div class="agent-name">Web safety</div>
             <div class="agent-status clean" id="webAgentSt">READY</div>
             <div class="agent-count" id="webAgentCount">—</div>
           </div>
+          <div class="agent-cell">
+            <div class="agent-icon" id="footAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-lock"/></svg></div>
+            <div class="agent-name">Data removal</div>
+            <div class="agent-status clean" id="footAgentSt">READY</div>
+            <div class="agent-count" id="footAgentCount">—</div>
+          </div>
         </div>
       </div>
+    </div>
+    <div class="col">
+      <div class="panel" style="flex:1">
+        <div class="panel-head">
+          <div class="panel-title">
+            <div class="panel-title-dot" style="color:var(--green)"></div>
+            Agent activity log
+          </div>
+          <div class="pill green"><div class="pill-dot" style="animation:pulse 1.5s infinite"></div>LIVE</div>
+        </div>
+        <div id="activityLog" style="max-height:300px;overflow-y:auto"></div>
+      </div>
+    </div>
+  </div>
 
-      <!-- THREAT FEED -->
+</div>
+</section>
+
+<!-- ══ VIEW: THREATS & RESPONSE ════════════════════════════════════════════ -->
+<section class="view" data-view="threats">
+<div class="page">
+  <div class="grid-2">
+    <div class="col">
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">
@@ -899,45 +310,8 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
           <div class="clean-item"><span class="clean-check">✓</span> Active processes — miners, RATs, keyloggers</div>
         </div>
       </div>
-
-      <!-- NETWORK CONNECTIONS -->
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-title">
-            <div class="panel-title-dot" style="color:var(--blue)"></div>
-            Network connections
-          </div>
-          <div class="pill" id="netPill" style="color:var(--muted)"><div class="pill-dot"></div>—</div>
-        </div>
-        <div class="tool-body">
-          <div style="display:flex;gap:18px;margin-bottom:10px">
-            <div><div class="net-num" id="netForeign">—</div><div class="net-cap">external IPs</div></div>
-            <div><div class="net-num" id="netFlagged" style="color:var(--red)">—</div><div class="net-cap">flagged</div></div>
-            <div style="flex:1;text-align:right;align-self:center">
-              <button class="tool-btn" id="netBtn" onclick="checkNetwork()" style="padding:7px 12px">↻ Check now</button>
-            </div>
-          </div>
-          <div id="netList"><div class="tool-note">Tap "Check now" to see who your computer is talking to.</div></div>
-        </div>
-      </div>
-
     </div>
-
-    <!-- COL 2: Activity log -->
     <div class="col">
-
-      <div class="panel" style="flex:1">
-        <div class="panel-head">
-          <div class="panel-title">
-            <div class="panel-title-dot" style="color:var(--green)"></div>
-            Agent activity log
-          </div>
-          <div class="pill green"><div class="pill-dot" style="animation:pulse 1.5s infinite"></div>LIVE</div>
-        </div>
-        <div id="activityLog" style="max-height:300px;overflow-y:auto"></div>
-      </div>
-
-      <!-- HISTORY -->
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">
@@ -948,13 +322,16 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
         </div>
         <div id="historyList" style="max-height:220px;overflow-y:auto"><div class="tool-note" style="padding:14px">No resolved items yet. Quarantined &amp; acknowledged threats appear here.</div></div>
       </div>
-
     </div>
+  </div>
+</div>
+</section>
 
-    <!-- COL 3: VPN + Footprint -->
+<!-- ══ VIEW: NETWORK ════════════════════════════════════════════════════════ -->
+<section class="view" data-view="network">
+<div class="page">
+  <div class="grid-2">
     <div class="col">
-
-      <!-- VPN (combined: VPN + Shield, one agent) -->
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">
@@ -986,13 +363,41 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
           </div>
         </div>
       </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <div class="panel-title-dot" style="color:var(--blue)"></div>
+            Network connections
+          </div>
+          <div class="pill" id="netPill" style="color:var(--muted)"><div class="pill-dot"></div>—</div>
+        </div>
+        <div class="tool-body">
+          <div style="display:flex;gap:18px;margin-bottom:10px">
+            <div><div class="net-num" id="netForeign">—</div><div class="net-cap">external IPs</div></div>
+            <div><div class="net-num" id="netFlagged" style="color:var(--red)">—</div><div class="net-cap">flagged</div></div>
+            <div style="flex:1;text-align:right;align-self:center">
+              <button class="tool-btn" id="netBtn" onclick="checkNetwork()" style="padding:7px 12px">↻ Check now</button>
+            </div>
+          </div>
+          <div id="netList"><div class="tool-note">Tap "Check now" to see who your computer is talking to.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
 
-      <!-- DIGITAL FOOTPRINT -->
+<!-- ══ VIEW: PRIVACY ════════════════════════════════════════════════════════ -->
+<section class="view" data-view="privacy">
+<div class="page">
+  <div class="privacy-wrap">
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">
             <div class="panel-title-dot" style="color:var(--red)"></div>
-            Digital footprint
+            Your personal info online
           </div>
           <div class="pill amber" id="fpPill"><div class="pill-dot"></div>EXPOSED</div>
         </div>
@@ -1026,34 +431,34 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
             <div class="tool-note" id="fpLawNote">Pick your location so the agent cites the right law.</div>
           </div>
           <button class="fp-scan-btn" onclick="doScan('footprint')">
-            🔍 Run footprint scan
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-search"/></svg>Run footprint scan
           </button>
           <button class="fp-scan-btn" id="fpSendBtn" onclick="doSendPlan()">
-            📧 Email me my removal plan
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-mail"/></svg>Email me my removal plan
           </button>
           <button class="fp-scan-btn" id="fpOptoutBtn" onclick="sendOptOuts()"
                   title="Draft + send a legal deletion email FROM YOUR OWN inbox to the brokers that accept email opt-out. You review and approve first.">
-            📨 Send opt-out emails (review &amp; send)
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-mail"/></svg>Send opt-out emails (review &amp; send)
           </button>
           <button class="fp-scan-btn" id="fpFormBtn" onclick="startFormOptouts()"
                   title="Copy your info + list the web-form brokers. You fill each form + CAPTCHA (seconds); we catch the confirmations automatically.">
-            📋 Form opt-outs (copy my info)
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-file"/></svg>Form opt-outs (copy my info)
           </button>
           <button class="fp-scan-btn" id="fpConfirmBtn" onclick="checkConfirmations()"
                   title="Scan your inbox for the brokers' confirmation links and finalize the deletions.">
-            🔄 Check for confirmation links
+            <svg class="ico" viewBox="0 0 24 24"><use href="#i-radar"/></svg>Check for confirmation links
           </button>
           <div id="fpFormList" style="margin-top:8px"></div>
         </div>
       </div>
-
-    </div>
   </div>
+</div>
+</section>
 
-  <!-- SECURITY TOOLS: CODE AUDIT + WEBSITE SCAN -->
+<!-- ══ VIEW: TOOLS ══════════════════════════════════════════════════════════ -->
+<section class="view" data-view="tools">
+<div class="page">
   <div class="tools-grid">
-
-    <!-- CODE AUDIT -->
     <div class="panel">
       <div class="panel-head">
         <div class="panel-title">
@@ -1083,12 +488,10 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
           <button class="tool-btn" id="codeBtn" onclick="doCodeAudit()">▶ Audit code</button>
         </div>
         <div class="tool-result" id="codeResult"></div>
-        <div id="detectorAccuracy" class="loc-hint" style="margin-top:9px;cursor:pointer"
+        <div id="detectorAccuracy" class="loc-hint advanced" style="margin-top:9px;cursor:pointer"
              onclick="loadDetectorAccuracy()" title="Tap to re-run the detector accuracy check"></div>
       </div>
     </div>
-
-    <!-- WEBSITE SCAN -->
     <div class="panel">
       <div class="panel-head">
         <div class="panel-title">
@@ -1107,11 +510,9 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
         <div class="tool-result" id="webResult"></div>
       </div>
     </div>
-
   </div>
 
-  <!-- OSI LAYER ASSESSMENT -->
-  <div class="panel" style="margin-top:18px">
+  <div class="panel advanced" style="margin-top:18px">
     <div class="panel-head">
       <div class="panel-title">
         <div class="panel-title-dot" style="color:var(--green)"></div>
@@ -1126,8 +527,27 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
       across the OSI stack — Application (L7), Presentation (L6) and Session (L5). No external host is contacted.</div>
     <div id="osiResult"></div>
   </div>
-</div>
 
+  <!-- NIST CSF 2.0 COVERAGE — compliance framework map (Advanced only) -->
+  <div class="panel advanced" style="margin-bottom:16px">
+    <div class="panel-head">
+      <div class="panel-title">
+        <div class="panel-title-dot" style="color:var(--blue)"></div>
+        NIST Cybersecurity Framework 2.0 — Coverage
+      </div>
+      <span class="pill blue"><div class="pill-dot"></div>POSTURE</span>
+    </div>
+    <div class="nist-grid" id="nistGrid"></div>
+  </div>
+</div>
+</section>
+<!-- ══ END VIEWS ════════════════════════════════════════════════════════════ -->
+</main>
+
+  </div><!-- /main-wrap -->
+</div><!-- /app-shell -->
+
+<script src="/vendor/chart.umd.min.js"></script>
 <script>
 // ── CONFIG ──────────────────────────────────────────────────────────────────
 // Derive from the page's own origin so it works on either HTTP:8080 or HTTPS:8443.
@@ -1184,7 +604,7 @@ async function refreshEmailStatus() {
     card.classList.toggle('green', d.connected);
     card.classList.toggle('danger', !d.connected);
     if (d.connected) {
-      sub.innerHTML = '<span style="color:var(--green)">●</span> ' + esc(d.summary) + ' · tap to test';
+      sub.innerHTML = '<span class="ok-dot"></span>Connected · tap to test';
     } else {
       sub.innerHTML = '<span style="color:var(--red)">●</span> Not connected — scanning OFF';
       card.title = d.hint || 'Email not connected';
@@ -1310,6 +730,7 @@ function updateAgentStatus(log, scanning) {
     'network-agent': {icon:'netAgentIcon',   st:'netAgentSt',   count:'netAgentCount'},
     'code-agent':    {icon:'codeAgentIcon',  st:'codeAgentSt',  count:'codeAgentCount'},
     'web-agent':     {icon:'webAgentIcon',   st:'webAgentSt',   count:'webAgentCount'},
+    'footprint-agent':{icon:'footAgentIcon', st:'footAgentSt',  count:'footAgentCount'},
   };
 
   if (scanning) {
@@ -1366,7 +787,7 @@ function renderThreats(threats, d) {
   const s = d.stats || {};
 
   if (!hasScan) {
-    feed.innerHTML = `<div class="empty-state"><div class="empty-icon">🛡️</div>
+    feed.innerHTML = `<div class="empty-state"><div class="empty-icon"><svg class="ico" style="width:38px;height:38px;margin:0 auto;opacity:.5" viewBox="0 0 24 24"><use href="#i-shield"/></svg></div>
       <div class="empty-title">Not yet scanned</div>
       <div class="empty-sub">The first scan runs automatically in a few seconds…</div></div>`;
     return;
@@ -1375,11 +796,11 @@ function renderThreats(threats, d) {
   // ALWAYS show every agent's section — even when clean — so you can SEE each
   // agent ran and what it found. Email/Files also show how many were scanned.
   const CATS = [
-    {key:'email',     label:'📧 Email',      note: s.emails_scanned ? s.emails_scanned + ' scanned' : ''},
-    {key:'file',      label:'📁 Files',      note: s.files_scanned  ? s.files_scanned  + ' checked' : ''},
-    {key:'network',   label:'🌐 Network',    note: ''},
-    {key:'website',   label:'🔎 Web safety', note: ''},
-    {key:'footprint', label:'🪪 Footprint',  note: ''},
+    {key:'email',     label:'Email',      note: s.emails_scanned ? s.emails_scanned + ' scanned' : ''},
+    {key:'file',      label:'Files',      note: s.files_scanned  ? s.files_scanned  + ' checked' : ''},
+    {key:'network',   label:'Network',    note: ''},
+    {key:'website',   label:'Web safety', note: ''},
+    {key:'footprint', label:'Footprint',  note: ''},
   ];
   const groups = {};
   threats.forEach(t => { (groups[t.category] = groups[t.category] || []).push(t); });
@@ -1706,7 +1127,7 @@ async function doSendPlan() {
   let res = {};
   try { res = await (await fetch(API + '/footprint/send', {method:'POST'})).json(); } catch(e) {}
   btn.textContent = res.ok ? '✅ Sent to your inbox' : ('⚠ ' + (res.message || 'Failed'));
-  setTimeout(() => { btn.disabled = false; btn.textContent = '📧 Email me my removal plan'; }, 4000);
+  setTimeout(() => { btn.disabled = false; btn.textContent = '<svg class="ico" viewBox="0 0 24 24"><use href="#i-mail"/></svg>Email me my removal plan'; }, 4000);
 }
 
 // ── FOOTPRINT Phase 1: review → approve & send opt-out emails to brokers (Tier-3) ──
@@ -1736,7 +1157,7 @@ async function sendOptOuts() {
 
 // ── FOOTPRINT Phase 2: copy info + list the CAPTCHA-gated form brokers ───────────
 async function startFormOptouts() {
-  const btn = el('fpFormBtn'); const label = '📋 Form opt-outs (copy my info)';
+  const btn = el('fpFormBtn'); const label = '<svg class="ico" viewBox="0 0 24 24"><use href="#i-file"/></svg>Form opt-outs (copy my info)';
   btn.disabled = true; btn.textContent = '📋 Preparing…';
   let r = {};
   try { r = await (await fetch(API + '/footprint/optout/start-forms', {method: 'POST'})).json(); } catch(e) {}
@@ -1758,7 +1179,7 @@ async function startFormOptouts() {
 }
 
 async function checkConfirmations() {
-  const btn = el('fpConfirmBtn'); const label = '🔄 Check for confirmation links';
+  const btn = el('fpConfirmBtn'); const label = '<svg class="ico" viewBox="0 0 24 24"><use href="#i-radar"/></svg>Check for confirmation links';
   btn.disabled = true; btn.textContent = '🔄 Checking inbox…';
   let res = {};
   try { res = await (await fetch(API + '/footprint/optout/check', {method: 'POST'})).json(); } catch(e) {}
@@ -2125,6 +1546,7 @@ function wsConnect() {
           if (m.data) render(m.data);
         } else if (m.data || m.type === 'state' || m.type === 'scan_complete') {
           render(m.data || m);
+          if (m.type === 'scan_complete') { loadPosture(); loadTrend(); }   // refresh hero
         } else if (m.type === 'scan_started') {
           poll();   // refresh quietly — no blocking overlay
         }
@@ -2171,9 +1593,113 @@ async function loadDetectorAccuracy() {
 // (Deep scan is now merged into the regular SCAN NOW — every scan sweeps the whole
 // computer, hotspots first. The /api/scan/deep endpoint remains for the tray/back-compat.)
 
+// ── VIEW ROUTER (hash-based, no framework) ──────────────────────────────────
+// Each domain is a <section class="view" data-view="…">. We toggle a .show class so
+// the existing ID-based render() keeps updating every view's nodes even while hidden.
+const VIEW_TITLES = {
+  overview:'Overview', threats:'Threats', network:'Network & VPN',
+  privacy:'Privacy', tools:'Tools', posture:'Security check',
+  analytics:'Trends', settings:'Settings'
+};
+function currentView(){
+  const h = (location.hash || '').replace(/^#\/?/, '').trim();
+  return document.querySelector('.view[data-view="'+h+'"]') ? h : 'overview';
+}
+function applyView(){
+  const v = currentView();
+  document.body.setAttribute('data-active', v);
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('show', s.dataset.view === v));
+  document.querySelectorAll('.nav-item[data-nav]').forEach(n => n.classList.toggle('active', n.dataset.nav === v));
+  const t = document.getElementById('viewTitle'); if (t) t.textContent = VIEW_TITLES[v] || 'Overview';
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', applyView);
+applyView();
+
+// ── THEME TOGGLE (light default + dark; research: don't force dark) ──────────
+function syncThemeLabel(){
+  var dark=document.documentElement.getAttribute('data-theme')==='dark';
+  var lbl=document.getElementById('themeLabel'); if(lbl) lbl.textContent=dark?'Light mode':'Dark mode';
+  var ic=document.getElementById('themeIcon'); if(ic) ic.setAttribute('href',dark?'#i-sun':'#i-moon');
+}
+function toggleTheme(){
+  var cur=document.documentElement.getAttribute('data-theme')==='dark'?'dark':'light';
+  var next=cur==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',next);
+  try{localStorage.setItem('co-theme',next);}catch(e){}
+  syncThemeLabel();
+}
+syncThemeLabel();
+
+// ── ADVANCED TOGGLE (progressive disclosure of technical content) ───────────
+function syncAdvLabel(){
+  var on=document.body.getAttribute('data-adv')==='1';
+  var lbl=document.getElementById('advToggleLabel'); if(lbl) lbl.textContent=on?'Simple view':'Advanced view';
+  var b=document.getElementById('advToggleBtn'); if(b) b.classList.toggle('active',on);
+}
+function toggleAdvanced(){
+  var on=document.body.getAttribute('data-adv')==='1';
+  document.body.setAttribute('data-adv',on?'0':'1');
+  try{localStorage.setItem('co-adv',on?'0':'1');}catch(e){}
+  syncAdvLabel();
+}
+try{if(localStorage.getItem('co-adv')==='1')document.body.setAttribute('data-adv','1');}catch(e){}
+syncAdvLabel();
+
+// ── POSTURE HERO + TREND (the "you are protected" signal) ───────────────────
+let trendChartInst = null;
+async function loadPosture() {
+  try {
+    const d = await (await fetch(API + '/posture')).json();
+    const score = Math.round(d.score ?? 0);
+    const grade = (d.grade || '').toUpperCase();
+    set('postureScore', score);
+    const C = 2 * Math.PI * 52;                       // ring circumference
+    const arc = el('postureArc');
+    if (arc) arc.style.strokeDashoffset = C * (1 - score / 100);
+    const col = grade === 'STRONG' ? 'var(--green)' : grade === 'WEAK' ? 'var(--red)' : 'var(--amber)';
+    if (arc) arc.style.stroke = col;
+    const g = el('postureGrade'); if (g) { g.textContent = grade || '—'; g.style.color = col; }
+    const head = grade === 'STRONG' ? "You're well protected"
+               : grade === 'WEAK'   ? "Your machine needs attention"
+               : "Protected — a few items to improve";
+    set('postureHeadline', head);
+    const checks = (d.checks || []).slice(0, 6);
+    const box = el('postureChecks');
+    if (box) box.innerHTML = checks.map(c =>
+      `<span class="hero-check ${c.ok ? 'ok' : 'bad'}">${esc(c.name || '')}</span>`).join('');
+  } catch (e) {}
+}
+async function loadTrend() {
+  try {
+    if (!window.Chart) return;
+    const d = await (await fetch(API + '/metrics')).json();
+    const hist = (d.history || []).slice(-24);
+    const data = hist.map(h => h.threats || 0);
+    const labels = hist.map((_, i) => i + 1);
+    const ctx = el('trendChart'); if (!ctx) return;
+    if (trendChartInst) trendChartInst.destroy();
+    trendChartInst = new Chart(ctx, {
+      type: 'line',
+      data: { labels, datasets: [{
+        data, borderColor: '#2bb8c9', borderWidth: 2, tension: .35,
+        pointRadius: 0, fill: true,
+        backgroundColor: (c) => { const g = c.chart.ctx.createLinearGradient(0,0,0,90);
+          g.addColorStop(0,'rgba(43,184,201,.22)'); g.addColorStop(1,'rgba(43,184,201,0)'); return g; },
+      }]},
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+        scales: { x: { display: false }, y: { display: false, beginAtZero: true } } }
+    });
+  } catch (e) {}
+}
+
 poll();
 setInterval(poll, 8000);
 loadDetectorAccuracy();
+loadPosture();
+loadTrend();
+setInterval(loadPosture, 60000);
 wsConnect();
 </script>
 </body>
