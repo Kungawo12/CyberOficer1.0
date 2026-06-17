@@ -751,3 +751,9 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
   }
   .nav-item { white-space: nowrap; }
 }
+
+/* ── View layout helpers ──────────────────────────────────────────────────── */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.privacy-wrap { max-width: 640px; }
+.nav-sep { height: 1px; background: var(--border); margin: 8px 6px; }
+@media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }

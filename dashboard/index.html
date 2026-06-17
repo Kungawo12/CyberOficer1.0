@@ -70,6 +70,11 @@
 
     <nav class="nav" id="sideNav">
       <a class="nav-item" data-nav="overview" href="#/overview"><span class="nav-ico">▦</span>Overview</a>
+      <a class="nav-item" data-nav="threats" href="#/threats"><span class="nav-ico">⚠</span>Threats</a>
+      <a class="nav-item" data-nav="network" href="#/network"><span class="nav-ico">🌐</span>Network</a>
+      <a class="nav-item" data-nav="privacy" href="#/privacy"><span class="nav-ico">🕵</span>Privacy</a>
+      <a class="nav-item" data-nav="tools" href="#/tools"><span class="nav-ico">🧰</span>Tools</a>
+      <div class="nav-sep"></div>
       <a class="nav-item" data-nav="analytics" href="/analytics"><span class="nav-ico">📈</span>Analytics</a>
       <a class="nav-item" data-nav="posture" href="/posture"><span class="nav-ico">📊</span>Posture</a>
     </nav>
@@ -175,13 +180,9 @@
     <div class="nist-grid" id="nistGrid"></div>
   </div>
 
-  <!-- MAIN GRID -->
-  <div class="main-grid">
-
-    <!-- COL 1: Agents + Threats -->
+  <!-- OVERVIEW: agent health + live activity -->
+  <div class="grid-2">
     <div class="col">
-
-      <!-- AGENTS STATUS -->
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">
@@ -223,8 +224,29 @@
           </div>
         </div>
       </div>
+    </div>
+    <div class="col">
+      <div class="panel" style="flex:1">
+        <div class="panel-head">
+          <div class="panel-title">
+            <div class="panel-title-dot" style="color:var(--green)"></div>
+            Agent activity log
+          </div>
+          <div class="pill green"><div class="pill-dot" style="animation:pulse 1.5s infinite"></div>LIVE</div>
+        </div>
+        <div id="activityLog" style="max-height:300px;overflow-y:auto"></div>
+      </div>
+    </div>
+  </div>
 
-      <!-- THREAT FEED -->
+</div>
+</section>
+
+<!-- ══ VIEW: THREATS & RESPONSE ════════════════════════════════════════════ -->
+<section class="view" data-view="threats">
+<div class="page">
+  <div class="grid-2">
+    <div class="col">
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">
@@ -242,45 +264,8 @@
           <div class="clean-item"><span class="clean-check">✓</span> Active processes — miners, RATs, keyloggers</div>
         </div>
       </div>
-
-      <!-- NETWORK CONNECTIONS -->
-      <div class="panel">
-        <div class="panel-head">
-          <div class="panel-title">
-            <div class="panel-title-dot" style="color:var(--blue)"></div>
-            Network connections
-          </div>
-          <div class="pill" id="netPill" style="color:var(--muted)"><div class="pill-dot"></div>—</div>
-        </div>
-        <div class="tool-body">
-          <div style="display:flex;gap:18px;margin-bottom:10px">
-            <div><div class="net-num" id="netForeign">—</div><div class="net-cap">external IPs</div></div>
-            <div><div class="net-num" id="netFlagged" style="color:var(--red)">—</div><div class="net-cap">flagged</div></div>
-            <div style="flex:1;text-align:right;align-self:center">
-              <button class="tool-btn" id="netBtn" onclick="checkNetwork()" style="padding:7px 12px">↻ Check now</button>
-            </div>
-          </div>
-          <div id="netList"><div class="tool-note">Tap "Check now" to see who your computer is talking to.</div></div>
-        </div>
-      </div>
-
     </div>
-
-    <!-- COL 2: Activity log -->
     <div class="col">
-
-      <div class="panel" style="flex:1">
-        <div class="panel-head">
-          <div class="panel-title">
-            <div class="panel-title-dot" style="color:var(--green)"></div>
-            Agent activity log
-          </div>
-          <div class="pill green"><div class="pill-dot" style="animation:pulse 1.5s infinite"></div>LIVE</div>
-        </div>
-        <div id="activityLog" style="max-height:300px;overflow-y:auto"></div>
-      </div>
-
-      <!-- HISTORY -->
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">
@@ -291,13 +276,16 @@
         </div>
         <div id="historyList" style="max-height:220px;overflow-y:auto"><div class="tool-note" style="padding:14px">No resolved items yet. Quarantined &amp; acknowledged threats appear here.</div></div>
       </div>
-
     </div>
+  </div>
+</div>
+</section>
 
-    <!-- COL 3: VPN + Footprint -->
+<!-- ══ VIEW: NETWORK ════════════════════════════════════════════════════════ -->
+<section class="view" data-view="network">
+<div class="page">
+  <div class="grid-2">
     <div class="col">
-
-      <!-- VPN (combined: VPN + Shield, one agent) -->
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">
@@ -329,8 +317,36 @@
           </div>
         </div>
       </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <div class="panel-title-dot" style="color:var(--blue)"></div>
+            Network connections
+          </div>
+          <div class="pill" id="netPill" style="color:var(--muted)"><div class="pill-dot"></div>—</div>
+        </div>
+        <div class="tool-body">
+          <div style="display:flex;gap:18px;margin-bottom:10px">
+            <div><div class="net-num" id="netForeign">—</div><div class="net-cap">external IPs</div></div>
+            <div><div class="net-num" id="netFlagged" style="color:var(--red)">—</div><div class="net-cap">flagged</div></div>
+            <div style="flex:1;text-align:right;align-self:center">
+              <button class="tool-btn" id="netBtn" onclick="checkNetwork()" style="padding:7px 12px">↻ Check now</button>
+            </div>
+          </div>
+          <div id="netList"><div class="tool-note">Tap "Check now" to see who your computer is talking to.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
 
-      <!-- DIGITAL FOOTPRINT -->
+<!-- ══ VIEW: PRIVACY ════════════════════════════════════════════════════════ -->
+<section class="view" data-view="privacy">
+<div class="page">
+  <div class="privacy-wrap">
       <div class="panel">
         <div class="panel-head">
           <div class="panel-title">
@@ -389,14 +405,14 @@
           <div id="fpFormList" style="margin-top:8px"></div>
         </div>
       </div>
-
-    </div>
   </div>
+</div>
+</section>
 
-  <!-- SECURITY TOOLS: CODE AUDIT + WEBSITE SCAN -->
+<!-- ══ VIEW: TOOLS ══════════════════════════════════════════════════════════ -->
+<section class="view" data-view="tools">
+<div class="page">
   <div class="tools-grid">
-
-    <!-- CODE AUDIT -->
     <div class="panel">
       <div class="panel-head">
         <div class="panel-title">
@@ -430,8 +446,6 @@
              onclick="loadDetectorAccuracy()" title="Tap to re-run the detector accuracy check"></div>
       </div>
     </div>
-
-    <!-- WEBSITE SCAN -->
     <div class="panel">
       <div class="panel-head">
         <div class="panel-title">
@@ -450,10 +464,8 @@
         <div class="tool-result" id="webResult"></div>
       </div>
     </div>
-
   </div>
 
-  <!-- OSI LAYER ASSESSMENT -->
   <div class="panel" style="margin-top:18px">
     <div class="panel-head">
       <div class="panel-title">
