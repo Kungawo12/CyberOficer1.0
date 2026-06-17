@@ -925,3 +925,43 @@ body { font-size: 13.5px; }
 /* calmer button casing (sentence case, not shouty uppercase) */
 .tool-btn, .action-btn, .fp-scan-btn, .loc-btn { text-transform: none; letter-spacing: 0; }
 .fp-scan-btn { font-weight: 500; }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   IDENTITY v4 — the blend: Wiz teal credibility + Linear airy/flat restraint.
+   Teal reserved for brand/interaction; green = clean/OK; color = meaning only.
+   ════════════════════════════════════════════════════════════════════════════ */
+:root {
+  /* refined deep slate (between near-black and blue-slate) */
+  --bg:  #0a0e14; --bg1: #0e131b; --bg2: #141b25; --bg3: #1a232f; --bg4: #243140;
+  --border:  rgba(130,165,205,.10);
+  --border2: rgba(130,165,205,.18);
+  --text:  #e9eef5; --muted: #8c9bb0; --dim: #3b4a5e;
+  --title: #a4b4c9;
+  /* teal brand accent (used sparingly) */
+  --accent:      #22c5d6;
+  --accent-weak: rgba(34,197,214,.13);
+  --accent-line: rgba(34,197,214,.34);
+}
+
+/* airier rhythm (Linear) */
+.page { padding: 28px 32px; }
+.kpi-row { gap: 16px; }
+.grid-2 { gap: 18px; }
+
+/* flat-ish cards: subtle border + light shadow (no glossy gradient) */
+.panel, .kpi-card { background: var(--bg1); border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,.22); }
+
+/* teal applications — brand + interaction only */
+.logo-mark { background: var(--accent-weak); border-color: var(--accent-line); color: var(--accent); }
+.scan-btn  { background: var(--accent); color: #061318; }                 /* dark text on teal — crisp, modern */
+.nav-item.active { background: var(--accent-weak); box-shadow: inset 2px 0 0 var(--accent); }
+.nav-item.active .nav-ico { color: var(--accent); }
+.agent-icon.running { color: var(--accent); border-color: var(--accent-line); box-shadow: 0 0 0 1px var(--accent-line); }
+.tool-input:focus, .tool-select:focus, .tool-textarea:focus { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-weak); }
+
+/* green stays = clean/OK (distinct from teal brand) */
+.system-status.ok { color: var(--green); background: rgba(0,214,143,.07); border-color: rgba(0,214,143,.22); }
+
+/* calm eyebrows (sentence case, muted) */
+.kpi-label { text-transform: none; letter-spacing: .01em; color: var(--muted); }
+.panel-title { text-transform: none; color: var(--title); }
