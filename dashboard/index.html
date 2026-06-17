@@ -98,8 +98,8 @@
       <a class="nav-item" data-nav="privacy" href="#/privacy"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-lock"/></svg></span>Privacy</a>
       <a class="nav-item" data-nav="tools" href="#/tools"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-wrench"/></svg></span>Tools</a>
       <div class="nav-sep"></div>
-      <a class="nav-item" data-nav="analytics" href="/analytics"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-chart"/></svg></span>Analytics</a>
-      <a class="nav-item" data-nav="posture" href="/posture"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-gauge"/></svg></span>Posture</a>
+      <a class="nav-item" data-nav="analytics" href="/analytics"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-chart"/></svg></span>Trends</a>
+      <a class="nav-item" data-nav="posture" href="/posture"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-gauge"/></svg></span>Security check</a>
     </nav>
 
     <div class="sidebar-foot">
@@ -193,7 +193,7 @@
   <!-- KPI ROW -->
   <div class="kpi-row">
     <div class="kpi-card" id="kpiThreatCard">
-      <div class="kpi-label">Open threats</div>
+      <div class="kpi-label">Problems found</div>
       <div class="kpi-value green" id="kpiThreats">0</div>
       <div class="kpi-sub" id="kpiThreatSub">System clean</div>
     </div>
@@ -209,14 +209,14 @@
       <div class="kpi-sub">Downloads watched</div>
     </div>
     <div class="kpi-card amber">
-      <div class="kpi-label">Brokers found</div>
+      <div class="kpi-label">Companies with your data</div>
       <div class="kpi-value amber" id="kpiBrokers">0</div>
-      <div class="kpi-sub">Data exposed</div>
+      <div class="kpi-sub">Selling your info</div>
     </div>
     <div class="kpi-card green">
-      <div class="kpi-label">Opt-outs sent</div>
+      <div class="kpi-label">Removals requested</div>
       <div class="kpi-value green" id="kpiOptOuts">0</div>
-      <div class="kpi-sub">Removal requested</div>
+      <div class="kpi-sub">Asked them to delete</div>
     </div>
   </div>
 
@@ -240,7 +240,7 @@
           </div>
           <div class="agent-cell">
             <div class="agent-icon" id="fileAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-file"/></svg></div>
-            <div class="agent-name">File shield</div>
+            <div class="agent-name">Files</div>
             <div class="agent-status clean" id="fileAgentSt">WATCHING</div>
             <div class="agent-count" id="fileAgentCount">—</div>
           </div>
@@ -252,7 +252,7 @@
           </div>
           <div class="agent-cell">
             <div class="agent-icon" id="codeAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-code"/></svg></div>
-            <div class="agent-name">Code audit</div>
+            <div class="agent-name">Code check</div>
             <div class="agent-status clean" id="codeAgentSt">READY</div>
             <div class="agent-count" id="codeAgentCount">—</div>
           </div>
@@ -264,7 +264,7 @@
           </div>
           <div class="agent-cell">
             <div class="agent-icon" id="footAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-lock"/></svg></div>
-            <div class="agent-name">Footprint</div>
+            <div class="agent-name">Data removal</div>
             <div class="agent-status clean" id="footAgentSt">READY</div>
             <div class="agent-count" id="footAgentCount">—</div>
           </div>
@@ -397,7 +397,7 @@
         <div class="panel-head">
           <div class="panel-title">
             <div class="panel-title-dot" style="color:var(--red)"></div>
-            Digital footprint
+            Your personal info online
           </div>
           <div class="pill amber" id="fpPill"><div class="pill-dot"></div>EXPOSED</div>
         </div>
@@ -488,7 +488,7 @@
           <button class="tool-btn" id="codeBtn" onclick="doCodeAudit()">▶ Audit code</button>
         </div>
         <div class="tool-result" id="codeResult"></div>
-        <div id="detectorAccuracy" class="loc-hint" style="margin-top:9px;cursor:pointer"
+        <div id="detectorAccuracy" class="loc-hint advanced" style="margin-top:9px;cursor:pointer"
              onclick="loadDetectorAccuracy()" title="Tap to re-run the detector accuracy check"></div>
       </div>
     </div>
@@ -512,7 +512,7 @@
     </div>
   </div>
 
-  <div class="panel" style="margin-top:18px">
+  <div class="panel advanced" style="margin-top:18px">
     <div class="panel-head">
       <div class="panel-title">
         <div class="panel-title-dot" style="color:var(--green)"></div>
@@ -528,8 +528,8 @@
     <div id="osiResult"></div>
   </div>
 
-  <!-- NIST CSF 2.0 COVERAGE — compliance framework map (moved off the Overview) -->
-  <div class="panel" style="margin-bottom:16px">
+  <!-- NIST CSF 2.0 COVERAGE — compliance framework map (Advanced only) -->
+  <div class="panel advanced" style="margin-bottom:16px">
     <div class="panel-head">
       <div class="panel-title">
         <div class="panel-title-dot" style="color:var(--blue)"></div>
@@ -1597,9 +1597,9 @@ async function loadDetectorAccuracy() {
 // Each domain is a <section class="view" data-view="…">. We toggle a .show class so
 // the existing ID-based render() keeps updating every view's nodes even while hidden.
 const VIEW_TITLES = {
-  overview:'Overview', threats:'Threats & Response', network:'Network',
-  privacy:'Privacy', tools:'Tools', posture:'Security Posture',
-  analytics:'Analytics', settings:'Settings'
+  overview:'Overview', threats:'Threats', network:'Network & VPN',
+  privacy:'Privacy', tools:'Tools', posture:'Security check',
+  analytics:'Trends', settings:'Settings'
 };
 function currentView(){
   const h = (location.hash || '').replace(/^#\/?/, '').trim();
