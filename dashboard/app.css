@@ -965,3 +965,45 @@ body { font-size: 13.5px; }
 /* calm eyebrows (sentence case, muted) */
 .kpi-label { text-transform: none; letter-spacing: .01em; color: var(--muted); }
 .panel-title { text-transform: none; color: var(--title); }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   IDENTITY v5 — Inter typography + crisper cards + tighter rhythm.
+   (Inter is the modern premium-SaaS UI font — Linear/Vercel/Stripe.)
+   ════════════════════════════════════════════════════════════════════════════ */
+:root { --sans: 'Inter', -apple-system, 'Segoe UI', sans-serif; }
+
+body {
+  font-family: var(--sans); font-size: 13.5px; letter-spacing: -.006em;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+
+/* Typographic hierarchy */
+.topbar-title { font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+.logo-name   { font-family: var(--sans); font-weight: 700; letter-spacing: -.02em; font-size: 14.5px; }
+.panel-title { font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: -.005em; color: var(--title); }
+.kpi-label   { font-family: var(--sans); font-size: 11.5px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.kpi-value   { font-family: var(--sans); font-weight: 700; letter-spacing: -.035em; font-variant-numeric: tabular-nums; font-size: 31px; }
+.kpi-sub     { font-size: 11.5px; }
+.nav-item    { font-family: var(--sans); font-size: 13px; font-weight: 500; letter-spacing: -.004em; }
+.agent-name  { font-weight: 600; letter-spacing: -.01em; }
+.tool-btn, .fp-scan-btn, .action-btn { font-family: var(--sans); letter-spacing: -.004em; }
+
+/* Crisper cards: clearer surface contrast, refined radius, hairline border */
+:root { --radius: 11px; }
+.panel, .kpi-card {
+  border-radius: 11px; border: 1px solid var(--border);
+  background: var(--bg1); box-shadow: 0 1px 2px rgba(0,0,0,.25), 0 0 0 .5px rgba(255,255,255,.012) inset;
+}
+.panel-head { padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.kpi-card { padding: 17px 18px; }
+
+/* Tighter, consistent rhythm */
+.page { padding: 26px 30px; }
+.kpi-row { gap: 14px; margin-bottom: 16px; }
+.grid-2 { gap: 16px; }
+.col { gap: 16px; }
+
+/* Pills + chips read crisper in Inter */
+.pill { font-family: var(--sans); font-weight: 600; font-size: 10px; letter-spacing: .01em; }
+.system-status { font-family: var(--sans); }
+.sev-chip { font-family: var(--sans); }
