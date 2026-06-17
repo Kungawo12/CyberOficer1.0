@@ -55,45 +55,65 @@
   </div>
 </div>
 
-<!-- TOPBAR -->
-<nav class="topbar">
-  <div class="logo">
-    <div class="logo-mark">🛡</div>
-    <div class="logo-name">CYBEROFFICER</div>
-    <div class="logo-version">v1.0 Personal</div>
-  </div>
+<!-- ══ APP SHELL: sidebar + main ════════════════════════════════════════════ -->
+<div class="app-shell">
 
-  <div class="top-center">
-    <div class="top-stat">
-      <div class="top-stat-val" id="topThreats">0</div>
-      <div class="top-stat-label">Threats</div>
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-mark">🛡</div>
+      <div>
+        <div class="logo-name">CYBEROFFICER</div>
+        <div class="logo-version">v1.0 · Personal</div>
+      </div>
     </div>
-    <div class="top-divider"></div>
-    <div class="top-stat">
-      <div class="top-stat-val green" id="topScanned">0</div>
-      <div class="top-stat-label">Scanned</div>
-    </div>
-    <div class="top-divider"></div>
-    <div class="system-status ok" id="sysPill">
-      <div class="status-ring"></div>
-      <span id="sysText">ALL SYSTEMS ACTIVE</span>
-    </div>
-  </div>
 
-  <button class="nav-btn" id="reasonNavBtn" onclick="openReasoning()" title="AI Reasoning Lead — correlated cross-layer verdict">
-    <span class="nav-dot" id="reasonNavDot"></span>Reasoning
-  </button>
-  <a href="/analytics" class="nav-btn">Analytics</a>
-  <a href="/posture" class="nav-btn">Posture</a>
-  <a href="https://patientferret807.grafana.net/d/cyberofficer-cloud" target="_blank" rel="noopener" class="nav-btn" id="metricsNav" title="Open the CyberOfficer dashboard in Grafana Cloud">
-    <span class="nav-dot" id="metricsDot"></span>Metrics ↗
-  </a>
-  <button class="scan-btn" id="scanBtn" onclick="doScan()"
-          title="Full scan — email, network, AND the whole computer for malware (Downloads first, then all of home).">
-    <span id="scanBtnIcon">▶</span>
-    <span id="scanBtnText">SCAN NOW</span>
-  </button>
-</nav>
+    <nav class="nav" id="sideNav">
+      <a class="nav-item" data-nav="overview" href="#/overview"><span class="nav-ico">▦</span>Overview</a>
+      <a class="nav-item" data-nav="analytics" href="/analytics"><span class="nav-ico">📈</span>Analytics</a>
+      <a class="nav-item" data-nav="posture" href="/posture"><span class="nav-ico">📊</span>Posture</a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <button class="nav-item ghost" id="reasonNavBtn" onclick="openReasoning()" title="AI Reasoning Lead — correlated cross-layer verdict">
+        <span class="nav-dot" id="reasonNavDot"></span>Reasoning Lead
+      </button>
+      <a href="https://patientferret807.grafana.net/d/cyberofficer-cloud" target="_blank" rel="noopener" class="nav-item ghost" id="metricsNav" title="Open the CyberOfficer dashboard in Grafana Cloud">
+        <span class="nav-dot" id="metricsDot"></span>Metrics ↗
+      </a>
+    </div>
+  </aside>
+
+  <!-- MAIN COLUMN -->
+  <div class="main-wrap">
+
+  <!-- TOPBAR -->
+  <nav class="topbar">
+    <div class="topbar-title" id="viewTitle">Overview</div>
+
+    <div class="top-center">
+      <div class="top-stat">
+        <div class="top-stat-val" id="topThreats">0</div>
+        <div class="top-stat-label">Threats</div>
+      </div>
+      <div class="top-divider"></div>
+      <div class="top-stat">
+        <div class="top-stat-val green" id="topScanned">0</div>
+        <div class="top-stat-label">Scanned</div>
+      </div>
+      <div class="top-divider"></div>
+      <div class="system-status ok" id="sysPill">
+        <div class="status-ring"></div>
+        <span id="sysText">ALL SYSTEMS ACTIVE</span>
+      </div>
+    </div>
+
+    <button class="scan-btn" id="scanBtn" onclick="doScan()"
+            title="Full scan — email, network, AND the whole computer for malware (Downloads first, then all of home).">
+      <span id="scanBtnIcon">▶</span>
+      <span id="scanBtnText">SCAN NOW</span>
+    </button>
+  </nav>
 
 <!-- API ERROR BANNER -->
 <div class="alert-banner" id="apiBanner">
@@ -106,7 +126,11 @@
   <span id="scanBannerText">Scanning your computer — email, files, network &amp; processes…</span>
 </div>
 
-<!-- PAGE -->
+<!-- VIEWS -->
+<main class="views">
+
+<!-- ══ VIEW: OVERVIEW ════════════════════════════════════════════════════════ -->
+<section class="view show" data-view="overview">
 <div class="page">
 
   <!-- KPI ROW -->
@@ -446,6 +470,12 @@
     <div id="osiResult"></div>
   </div>
 </div>
+</section>
+<!-- ══ END VIEWS ════════════════════════════════════════════════════════════ -->
+</main>
+
+  </div><!-- /main-wrap -->
+</div><!-- /app-shell -->
 
 <script>
 // ── CONFIG ──────────────────────────────────────────────────────────────────
@@ -1489,6 +1519,29 @@ async function loadDetectorAccuracy() {
 
 // (Deep scan is now merged into the regular SCAN NOW — every scan sweeps the whole
 // computer, hotspots first. The /api/scan/deep endpoint remains for the tray/back-compat.)
+
+// ── VIEW ROUTER (hash-based, no framework) ──────────────────────────────────
+// Each domain is a <section class="view" data-view="…">. We toggle a .show class so
+// the existing ID-based render() keeps updating every view's nodes even while hidden.
+const VIEW_TITLES = {
+  overview:'Overview', threats:'Threats & Response', network:'Network',
+  privacy:'Privacy', tools:'Tools', posture:'Security Posture',
+  analytics:'Analytics', settings:'Settings'
+};
+function currentView(){
+  const h = (location.hash || '').replace(/^#\/?/, '').trim();
+  return document.querySelector('.view[data-view="'+h+'"]') ? h : 'overview';
+}
+function applyView(){
+  const v = currentView();
+  document.body.setAttribute('data-active', v);
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('show', s.dataset.view === v));
+  document.querySelectorAll('.nav-item[data-nav]').forEach(n => n.classList.toggle('active', n.dataset.nav === v));
+  const t = document.getElementById('viewTitle'); if (t) t.textContent = VIEW_TITLES[v] || 'Overview';
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', applyView);
+applyView();
 
 poll();
 setInterval(poll, 8000);
