@@ -9,6 +9,24 @@
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
+<!-- ICON SPRITE (inline line-art — no emoji, recolored via currentColor) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14 14 0 0 1 4 9.5 14 14 0 0 1-4 9.5 14 14 0 0 1-4-9.5 14 14 0 0 1 4-9.5z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="3.5" y="11" width="17" height="10" rx="2"/><path d="M7.5 11V7a4.5 4.5 0 0 1 9 0v4"/></symbol>
+<symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2-2 2.6-2.6z"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4"/><path d="M4 20h16"/><rect x="7" y="11" width="3" height="6" rx="1"/><rect x="13" y="7" width="3" height="10" rx="1"/><rect x="19" y="13" width="0.1" height="4"/></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><path d="M3.5 18a10 10 0 1 1 17 0"/><path d="M12 14l3.5-3.5"/><circle cx="12" cy="14" r="1.2" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-brain" viewBox="0 0 24 24"><polyline points="21 12 17 12 14 20 9 4 7 12 3 12"/></symbol>
+<symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="m3 6 9 6 9-6"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z"/><path d="M14 2.5V8h5.5"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+</defs></svg>
 
 <!-- REASONING LEAD POPUP — what the brain looked at + how it reasoned -->
 <div class="scan-overlay" id="reasonOverlay" onclick="if(event.target===this)closeReasoning()">
@@ -28,7 +46,7 @@
 
     <div class="agent-progress">
       <div class="ap-header">
-        <div class="ap-name">✉️ Email Security Agent</div>
+        <div class="ap-name"><svg class="ico" style="display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:7px" viewBox="0 0 24 24"><use href="#i-mail"/></svg>Email Security Agent</div>
         <div class="ap-status running" id="emailAgentStatus">SCANNING</div>
       </div>
       <div class="ap-bar-track"><div class="ap-bar-fill animated" id="emailBar" style="width:0%"></div></div>
@@ -37,7 +55,7 @@
 
     <div class="agent-progress">
       <div class="ap-header">
-        <div class="ap-name">🦠 File Forensics Agent</div>
+        <div class="ap-name"><svg class="ico" style="display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:7px" viewBox="0 0 24 24"><use href="#i-file"/></svg>File Forensics Agent</div>
         <div class="ap-status running" id="fileAgentStatus">SCANNING</div>
       </div>
       <div class="ap-bar-track"><div class="ap-bar-fill animated" id="fileBar" style="width:0%"></div></div>
@@ -46,7 +64,7 @@
 
     <div class="agent-progress">
       <div class="ap-header">
-        <div class="ap-name">🌐 Network Intelligence Agent</div>
+        <div class="ap-name"><svg class="ico" style="display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:7px" viewBox="0 0 24 24"><use href="#i-globe"/></svg>Network Intelligence Agent</div>
         <div class="ap-status running" id="networkAgentStatus">SCANNING</div>
       </div>
       <div class="ap-bar-track"><div class="ap-bar-fill animated" id="networkBar" style="width:0%"></div></div>
@@ -61,7 +79,7 @@
   <!-- SIDEBAR -->
   <aside class="sidebar">
     <div class="sidebar-logo">
-      <div class="logo-mark">🛡</div>
+      <div class="logo-mark"><svg class="ico" viewBox="0 0 24 24"><use href="#i-shield"/></svg></div>
       <div>
         <div class="logo-name">CYBEROFFICER</div>
         <div class="logo-version">v1.0 · Personal</div>
@@ -69,14 +87,14 @@
     </div>
 
     <nav class="nav" id="sideNav">
-      <a class="nav-item" data-nav="overview" href="#/overview"><span class="nav-ico">▦</span>Overview</a>
-      <a class="nav-item" data-nav="threats" href="#/threats"><span class="nav-ico">⚠</span>Threats</a>
-      <a class="nav-item" data-nav="network" href="#/network"><span class="nav-ico">🌐</span>Network</a>
-      <a class="nav-item" data-nav="privacy" href="#/privacy"><span class="nav-ico">🕵</span>Privacy</a>
-      <a class="nav-item" data-nav="tools" href="#/tools"><span class="nav-ico">🧰</span>Tools</a>
+      <a class="nav-item" data-nav="overview" href="#/overview"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-grid"/></svg></span>Overview</a>
+      <a class="nav-item" data-nav="threats" href="#/threats"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-alert"/></svg></span>Threats</a>
+      <a class="nav-item" data-nav="network" href="#/network"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-globe"/></svg></span>Network</a>
+      <a class="nav-item" data-nav="privacy" href="#/privacy"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-lock"/></svg></span>Privacy</a>
+      <a class="nav-item" data-nav="tools" href="#/tools"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-wrench"/></svg></span>Tools</a>
       <div class="nav-sep"></div>
-      <a class="nav-item" data-nav="analytics" href="/analytics"><span class="nav-ico">📈</span>Analytics</a>
-      <a class="nav-item" data-nav="posture" href="/posture"><span class="nav-ico">📊</span>Posture</a>
+      <a class="nav-item" data-nav="analytics" href="/analytics"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-chart"/></svg></span>Analytics</a>
+      <a class="nav-item" data-nav="posture" href="/posture"><span class="nav-ico"><svg class="ico" viewBox="0 0 24 24"><use href="#i-gauge"/></svg></span>Posture</a>
     </nav>
 
     <div class="sidebar-foot">
@@ -193,34 +211,40 @@
         </div>
         <div class="agents-grid">
           <div class="agent-cell">
-            <div class="agent-icon" id="emailAgentIcon">✉️</div>
+            <div class="agent-icon" id="emailAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-mail"/></svg></div>
             <div class="agent-name">Email</div>
             <div class="agent-status clean" id="emailAgentSt">READY</div>
             <div class="agent-count" id="emailAgentCount">—</div>
           </div>
           <div class="agent-cell">
-            <div class="agent-icon" id="fileAgentIcon">🦠</div>
+            <div class="agent-icon" id="fileAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-file"/></svg></div>
             <div class="agent-name">File shield</div>
             <div class="agent-status clean" id="fileAgentSt">WATCHING</div>
             <div class="agent-count" id="fileAgentCount">—</div>
           </div>
           <div class="agent-cell">
-            <div class="agent-icon" id="netAgentIcon">🌐</div>
+            <div class="agent-icon" id="netAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-globe"/></svg></div>
             <div class="agent-name">Network</div>
             <div class="agent-status clean" id="netAgentSt">READY</div>
             <div class="agent-count" id="netAgentCount">—</div>
           </div>
           <div class="agent-cell">
-            <div class="agent-icon" id="codeAgentIcon">🧬</div>
+            <div class="agent-icon" id="codeAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-code"/></svg></div>
             <div class="agent-name">Code audit</div>
             <div class="agent-status clean" id="codeAgentSt">READY</div>
             <div class="agent-count" id="codeAgentCount">—</div>
           </div>
           <div class="agent-cell">
-            <div class="agent-icon" id="webAgentIcon">🔎</div>
+            <div class="agent-icon" id="webAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-search"/></svg></div>
             <div class="agent-name">Web safety</div>
             <div class="agent-status clean" id="webAgentSt">READY</div>
             <div class="agent-count" id="webAgentCount">—</div>
+          </div>
+          <div class="agent-cell">
+            <div class="agent-icon" id="footAgentIcon"><svg class="ico" viewBox="0 0 24 24"><use href="#i-lock"/></svg></div>
+            <div class="agent-name">Footprint</div>
+            <div class="agent-status clean" id="footAgentSt">READY</div>
+            <div class="agent-count" id="footAgentCount">—</div>
           </div>
         </div>
       </div>
@@ -545,7 +569,7 @@ async function refreshEmailStatus() {
     card.classList.toggle('green', d.connected);
     card.classList.toggle('danger', !d.connected);
     if (d.connected) {
-      sub.innerHTML = '<span style="color:var(--green)">●</span> ' + esc(d.summary) + ' · tap to test';
+      sub.innerHTML = '<span class="ok-dot"></span>Connected · tap to test';
     } else {
       sub.innerHTML = '<span style="color:var(--red)">●</span> Not connected — scanning OFF';
       card.title = d.hint || 'Email not connected';
@@ -671,6 +695,7 @@ function updateAgentStatus(log, scanning) {
     'network-agent': {icon:'netAgentIcon',   st:'netAgentSt',   count:'netAgentCount'},
     'code-agent':    {icon:'codeAgentIcon',  st:'codeAgentSt',  count:'codeAgentCount'},
     'web-agent':     {icon:'webAgentIcon',   st:'webAgentSt',   count:'webAgentCount'},
+    'footprint-agent':{icon:'footAgentIcon', st:'footAgentSt',  count:'footAgentCount'},
   };
 
   if (scanning) {

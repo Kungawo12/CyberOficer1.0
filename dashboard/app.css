@@ -757,3 +757,78 @@ html, body { background: var(--bg); color: var(--text); font-family: var(--sans)
 .privacy-wrap { max-width: 640px; }
 .nav-sep { height: 1px; background: var(--border); margin: 8px 6px; }
 @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   VISUAL IDENTITY v2 — line-art icons, restrained single accent, calm type.
+   (Overrides earlier rules by source order. Goal: enterprise SOC console, not
+   neon/emoji/terminal. Research: visual polish = trust signal.)
+   ════════════════════════════════════════════════════════════════════════════ */
+:root {
+  --accent:       #5b8cff;             /* single brand accent (calm azure-indigo) */
+  --accent-weak:  rgba(91,140,255,.13);
+  --accent-line:  rgba(91,140,255,.35);
+  --title:        #aeb9cc;             /* panel/eyebrow titles */
+}
+
+/* line-art icons recolor via currentColor */
+.ico { width: 18px; height: 18px; fill: none; stroke: currentColor;
+       stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.ico.solid { fill: currentColor; stroke: none; }
+
+/* ── Logo: solid wordmark + soft accent mark (kill the neon gradient) ──────── */
+.logo-mark {
+  width: 36px; height: 36px; border-radius: 10px;
+  background: var(--accent-weak); border: 1px solid var(--accent-line);
+  color: var(--accent); box-shadow: none;
+}
+.logo-mark .ico { width: 20px; height: 20px; }
+.logo-name {
+  font-family: var(--sans); font-size: 15px; font-weight: 700; letter-spacing: -.01em;
+  background: none; -webkit-text-fill-color: currentColor; color: var(--text);
+  text-transform: none;
+}
+.logo-version {
+  font-family: var(--sans); font-size: 10px; font-weight: 500; letter-spacing: .02em;
+  color: var(--muted); text-transform: none; border: none; padding: 0; margin-top: 2px;
+}
+
+/* ── Sidebar nav: refined, accent only on the active item ──────────────────── */
+.nav-item { font-weight: 500; color: #9aa6ba; }
+.nav-ico { display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.nav-ico .ico { width: 17px; height: 17px; }
+.nav-item:hover { background: var(--bg2); color: var(--text); }
+.nav-item:hover .nav-ico { color: #b8c2d4; }
+.nav-item.active {
+  background: var(--accent-weak); color: var(--text); border-color: transparent;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.nav-item.active .nav-ico { color: var(--accent); }
+
+/* ── Calm typography: sans, not mono-uppercase-neon ────────────────────────── */
+.panel-title {
+  font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: .01em;
+  text-transform: none; color: var(--title);
+}
+.panel-title-dot { width: 5px; height: 5px; }
+.kpi-label {
+  font-family: var(--sans); font-size: 11px; font-weight: 500; letter-spacing: .04em;
+  color: var(--muted);
+}
+.topbar-title { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+
+/* ── Primary action: solid accent, no green→blue gradient ──────────────────── */
+.scan-btn { background: var(--accent); color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.08) inset; }
+
+/* ── Agent tiles: line-art, status by color ────────────────────────────────── */
+.agent-icon { color: #97a3b8; box-shadow: none; }
+.agent-icon .ico { width: 22px; height: 22px; }
+.agent-icon.running { color: var(--accent); border-color: var(--accent-line); box-shadow: 0 0 0 1px var(--accent-line); animation: none; }
+.agent-icon.clean   { color: var(--green); }
+.agent-icon.error   { color: var(--red); }
+
+/* small inline status dots */
+.ok-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+          background: var(--green); margin-right: 6px; vertical-align: middle; }
+
+/* ── Soften NIST top-borders (informative, not loud) ───────────────────────── */
+.nist-card { border-top-width: 2px; }
