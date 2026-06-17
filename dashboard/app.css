@@ -1015,3 +1015,74 @@ body {
 .nav-item.active { background: var(--accent-weak); box-shadow: inset 2px 0 0 var(--accent); }
 .nav-item.active .nav-ico { color: var(--accent); }
 .agent-icon.running { color: var(--accent); border-color: var(--accent-line); }
+
+/* ── POSTURE HERO (Overview "you are protected" band) ──────────────────────── */
+.hero {
+  display: grid; grid-template-columns: 124px 1fr 300px; gap: 24px; align-items: center;
+  background: var(--bg1); border: 1px solid var(--border); border-radius: 11px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.25); padding: 22px 24px; margin-bottom: 16px;
+}
+.hero-ring { position: relative; width: 124px; height: 124px; }
+.ring { width: 124px; height: 124px; transform: rotate(-90deg); }
+.ring-track { fill: none; stroke: var(--bg4); stroke-width: 9; }
+.ring-prog  { fill: none; stroke: var(--accent); stroke-width: 9; stroke-linecap: round;
+  stroke-dasharray: 327; stroke-dashoffset: 327; transition: stroke-dashoffset 1s ease, stroke .4s; }
+.ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ring-score { font-size: 32px; font-weight: 700; letter-spacing: -.04em; font-variant-numeric: tabular-nums; line-height: 1; }
+.ring-max { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.hero-grade { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 5px; }
+.hero-headline { font-size: 18px; font-weight: 600; letter-spacing: -.015em; color: var(--text); margin-bottom: 12px; }
+.hero-checks { display: flex; flex-wrap: wrap; gap: 7px; }
+.hero-check { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted);
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; }
+.hero-check::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
+.hero-check.ok::before  { background: var(--green); }
+.hero-check.bad::before { background: var(--amber); }
+.hero-trend-label { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+.hero-trend-canvas { height: 84px; position: relative; }
+@media (max-width: 1180px) { .hero { grid-template-columns: 124px 1fr; } .hero-trend { display: none; } }
+@media (max-width: 680px)  { .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+
+/* ════════════════════════════════════════════════════════════════════════════
+   v6 — declutter + legibility + richer (less flat-black) base.
+   Feedback: "crowded, text too small, the black looks unprofessional."
+   ════════════════════════════════════════════════════════════════════════════ */
+:root {
+  /* richer charcoal base; cards clearly elevated above it (not a flat-black void) */
+  --bg:  #0e1218; --bg1: #171c24; --bg2: #1d242e; --bg3: #232b37; --bg4: #2d3742;
+  --border:  rgba(150,175,210,.12);
+  --border2: rgba(150,175,210,.20);
+  --text:  #eef2f8; --muted: #9aa7bc; --title: #b3c0d4;
+}
+
+/* larger, more legible type throughout */
+body { font-size: 14.5px; }
+.kpi-label  { font-size: 12.5px; }
+.kpi-value  { font-size: 34px; }
+.kpi-sub    { font-size: 12.5px; }
+.panel-title{ font-size: 13px; }
+.pill       { font-size: 10.5px; }
+.agent-name { font-size: 13.5px; }
+.agent-status { font-size: 11px; }
+.agent-count { font-size: 20px; }
+.log-row    { font-size: 12px; }
+.nav-item   { font-size: 13.5px; }
+.topbar-title { font-size: 19px; }
+.hero-headline { font-size: 20px; }
+.hero-grade { font-size: 12.5px; }
+.hero-check { font-size: 12.5px; }
+.ring-score { font-size: 34px; }
+.nist-fn    { font-size: 14px; }
+.nist-desc  { font-size: 12px; line-height: 1.5; }
+.nist-status{ font-size: 9.5px; }
+.tool-note, .tool-btn, .fp-scan-btn { font-size: 13px; }
+
+/* more breathing room (decongest) */
+.page { padding: 28px 34px; }
+.kpi-row { gap: 16px; margin-bottom: 20px; }
+.grid-2 { gap: 18px; }
+.col { gap: 18px; }
+.panel-head { padding: 15px 20px; }
+.kpi-card { padding: 18px 20px; }
+.agent-cell { padding: 20px 16px; }
+.hero { padding: 24px 28px; margin-bottom: 20px; gap: 28px; }

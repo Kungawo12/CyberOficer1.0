@@ -156,6 +156,29 @@
 <section class="view show" data-view="overview">
 <div class="page">
 
+  <!-- POSTURE HERO — the "you are protected" signal -->
+  <div class="hero">
+    <div class="hero-ring">
+      <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
+        <circle class="ring-track" cx="60" cy="60" r="52"></circle>
+        <circle class="ring-prog" id="postureArc" cx="60" cy="60" r="52"></circle>
+      </svg>
+      <div class="ring-center">
+        <div class="ring-score" id="postureScore">—</div>
+        <div class="ring-max">/ 100</div>
+      </div>
+    </div>
+    <div class="hero-main">
+      <div class="hero-grade" id="postureGrade">Assessing…</div>
+      <div class="hero-headline" id="postureHeadline">Checking this machine's security posture…</div>
+      <div class="hero-checks" id="postureChecks"></div>
+    </div>
+    <div class="hero-trend">
+      <div class="hero-trend-label">Threats over recent scans</div>
+      <div class="hero-trend-canvas"><canvas id="trendChart"></canvas></div>
+    </div>
+  </div>
+
   <!-- KPI ROW -->
   <div class="kpi-row">
     <div class="kpi-card" id="kpiThreatCard">
@@ -184,18 +207,6 @@
       <div class="kpi-value green" id="kpiOptOuts">0</div>
       <div class="kpi-sub">Removal requested</div>
     </div>
-  </div>
-
-  <!-- NIST CSF 2.0 COVERAGE — the framework showcase -->
-  <div class="panel" style="margin-bottom:16px">
-    <div class="panel-head">
-      <div class="panel-title">
-        <div class="panel-title-dot" style="color:var(--blue)"></div>
-        NIST Cybersecurity Framework 2.0 — Coverage
-      </div>
-      <span class="pill blue"><div class="pill-dot"></div>POSTURE</span>
-    </div>
-    <div class="nist-grid" id="nistGrid"></div>
   </div>
 
   <!-- OVERVIEW: agent health + live activity -->
@@ -505,6 +516,18 @@
       across the OSI stack — Application (L7), Presentation (L6) and Session (L5). No external host is contacted.</div>
     <div id="osiResult"></div>
   </div>
+
+  <!-- NIST CSF 2.0 COVERAGE — compliance framework map (moved off the Overview) -->
+  <div class="panel" style="margin-bottom:16px">
+    <div class="panel-head">
+      <div class="panel-title">
+        <div class="panel-title-dot" style="color:var(--blue)"></div>
+        NIST Cybersecurity Framework 2.0 — Coverage
+      </div>
+      <span class="pill blue"><div class="pill-dot"></div>POSTURE</span>
+    </div>
+    <div class="nist-grid" id="nistGrid"></div>
+  </div>
 </div>
 </section>
 <!-- ══ END VIEWS ════════════════════════════════════════════════════════════ -->
@@ -513,6 +536,7 @@
   </div><!-- /main-wrap -->
 </div><!-- /app-shell -->
 
+<script src="/vendor/chart.umd.min.js"></script>
 <script>
 // ── CONFIG ──────────────────────────────────────────────────────────────────
 // Derive from the page's own origin so it works on either HTTP:8080 or HTTPS:8443.
@@ -1511,6 +1535,7 @@ function wsConnect() {
           if (m.data) render(m.data);
         } else if (m.data || m.type === 'state' || m.type === 'scan_complete') {
           render(m.data || m);
+          if (m.type === 'scan_complete') { loadPosture(); loadTrend(); }   // refresh hero
         } else if (m.type === 'scan_started') {
           poll();   // refresh quietly — no blocking overlay
         }
@@ -1580,9 +1605,60 @@ function applyView(){
 window.addEventListener('hashchange', applyView);
 applyView();
 
+// ── POSTURE HERO + TREND (the "you are protected" signal) ───────────────────
+let trendChartInst = null;
+async function loadPosture() {
+  try {
+    const d = await (await fetch(API + '/posture')).json();
+    const score = Math.round(d.score ?? 0);
+    const grade = (d.grade || '').toUpperCase();
+    set('postureScore', score);
+    const C = 2 * Math.PI * 52;                       // ring circumference
+    const arc = el('postureArc');
+    if (arc) arc.style.strokeDashoffset = C * (1 - score / 100);
+    const col = grade === 'STRONG' ? 'var(--green)' : grade === 'WEAK' ? 'var(--red)' : 'var(--amber)';
+    if (arc) arc.style.stroke = col;
+    const g = el('postureGrade'); if (g) { g.textContent = grade || '—'; g.style.color = col; }
+    const head = grade === 'STRONG' ? "You're well protected"
+               : grade === 'WEAK'   ? "Your machine needs attention"
+               : "Protected — a few items to improve";
+    set('postureHeadline', head);
+    const checks = (d.checks || []).slice(0, 6);
+    const box = el('postureChecks');
+    if (box) box.innerHTML = checks.map(c =>
+      `<span class="hero-check ${c.ok ? 'ok' : 'bad'}">${esc(c.name || '')}</span>`).join('');
+  } catch (e) {}
+}
+async function loadTrend() {
+  try {
+    if (!window.Chart) return;
+    const d = await (await fetch(API + '/metrics')).json();
+    const hist = (d.history || []).slice(-24);
+    const data = hist.map(h => h.threats || 0);
+    const labels = hist.map((_, i) => i + 1);
+    const ctx = el('trendChart'); if (!ctx) return;
+    if (trendChartInst) trendChartInst.destroy();
+    trendChartInst = new Chart(ctx, {
+      type: 'line',
+      data: { labels, datasets: [{
+        data, borderColor: '#2bb8c9', borderWidth: 2, tension: .35,
+        pointRadius: 0, fill: true,
+        backgroundColor: (c) => { const g = c.chart.ctx.createLinearGradient(0,0,0,90);
+          g.addColorStop(0,'rgba(43,184,201,.22)'); g.addColorStop(1,'rgba(43,184,201,0)'); return g; },
+      }]},
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+        scales: { x: { display: false }, y: { display: false, beginAtZero: true } } }
+    });
+  } catch (e) {}
+}
+
 poll();
 setInterval(poll, 8000);
 loadDetectorAccuracy();
+loadPosture();
+loadTrend();
+setInterval(loadPosture, 60000);
 wsConnect();
 </script>
 </body>
